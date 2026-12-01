@@ -1,5 +1,10 @@
 # Baby Feed & Care Monitor Bot (Telegram)
 
+![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)
+![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20Ready-00B5E2?logo=openwrt&logoColor=white)
+![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20only)-brightgreen)
+![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+
 A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **Eastern Time (EST/EDT)**—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
 
 ---
@@ -179,6 +184,18 @@ python3 -m unittest discover -s tests -v
 - **Visual Charts:** Generate daily mL intake, sleep-window, and diaper-frequency PNG plots straight from `baby_tracker.db`.
 - **Smart Reminders:** Optional gentle nudges if a feed hasn't been logged in a while.
 - **Custom Presets:** Configurable mL/oz presets and timezone via `.env`.
+
+---
+
+## Contributing
+
+Pull requests, bug reports, and new parent quality-of-life ideas are always welcome! If you adapt this for another router, timezone, or charting script, feel free to open a PR or share your setup.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE) — free to use, modify, and self-host for your family or community.
 
 ---
 
