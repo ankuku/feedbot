@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+*.db
+*.db-journal
+*.ipk
+.env
+**/.env
+.last_backup
+data
+dist
+tests
+deploy/openwrt

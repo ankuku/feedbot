@@ -7,7 +7,7 @@ import time
 import urllib.error
 from pathlib import Path
 
-from babyfeedbot.config import ALLOWED_CHAT_IDS, load_bot_token
+from babyfeedbot.config import ALLOWED_CHAT_IDS, DATA_DIR, load_bot_token
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.handlers import handle_callback, handle_message, handle_my_chat_member
 from babyfeedbot.tg_client import TelegramClient
@@ -20,7 +20,7 @@ logging.basicConfig(
 logger = logging.getLogger("babyfeedbot")
 
 _BACKUP_INTERVAL_SECS = 7 * 24 * 3600
-_BACKUP_STAMP_FILE = Path(__file__).parent / ".last_backup"
+_BACKUP_STAMP_FILE = DATA_DIR / ".last_backup"
 
 
 def _maybe_run_weekly_backup(bot: TelegramClient, db: BabyTrackerDB) -> None:

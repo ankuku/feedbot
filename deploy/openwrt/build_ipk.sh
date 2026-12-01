@@ -3,7 +3,7 @@
 set -e
 
 PKG_NAME="babyfeedbot"
-PKG_VERSION="${1:-0.1.0}"
+PKG_VERSION="${1:-0.2.0}"
 PKG_ARCH="all"
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"

@@ -79,15 +79,15 @@ TIMEZONE=
 
 ## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi 4)
 
-### Option 1: Install via `.ipk` package (`v0.1.0`)
-Build `dist/babyfeedbot_0.1.0_all.ipk` locally (or download it from GitHub Releases):
+### Option 1: Install via `.ipk` package (`v0.2.0`)
+Build `dist/babyfeedbot_0.2.0_all.ipk` locally (or download it from GitHub Releases):
 ```bash
-sh deploy/openwrt/build_ipk.sh 0.1.0
+sh deploy/openwrt/build_ipk.sh 0.2.0
 ```
 Copy and install on your OpenWrt router (`opkg` automatically installs the Python stdlib dependencies):
 ```sh
 opkg update
-opkg install /tmp/babyfeedbot_0.1.0_all.ipk
+opkg install /tmp/babyfeedbot_0.2.0_all.ipk
 vi /root/babyfeedbot/.env   # Add TELEGRAM_BOT_TOKEN (and optional ALLOWED_CHAT_IDS / TIMEZONE)
 /etc/init.d/babyfeedbot start
 ```
@@ -129,6 +129,26 @@ You can run the exact same zero-dependency bot with any Python 3.11+ installatio
 cp .env.example .env
 # Edit .env and add your TELEGRAM_BOT_TOKEN
 python3 bot.py
+```
+
+---
+
+## 3C. Hosting with Docker (`amd64` / `arm64` / OpenWrt Docker)
+
+The `deploy/docker/` setup uses `python:3.11-alpine` (~50 MB) and persists `baby_tracker.db` in `/data`:
+
+```bash
+cp .env.example .env
+# Edit .env and add your TELEGRAM_BOT_TOKEN
+docker compose -f deploy/docker/docker-compose.yml up -d --build
+```
+
+Or run the multi-arch image published by `.github/workflows/docker.yml`:
+```bash
+docker run -d --name babyfeedbot --restart unless-stopped \
+  --env-file .env \
+  -v "$(pwd)/data:/data" \
+  ghcr.io/<owner>/<repo>:latest
 ```
 
 ---
@@ -184,10 +204,14 @@ All events are stored in `events` for easy querying and future charting (`pandas
 │   ├── keyboards.py           # Inline floater keyboards
 │   ├── tg_client.py           # Stdlib Telegram Bot API client (IPv4-pinned)
 │   └── time_utils.py          # System/configured TZ (GMT fallback) + manual parser
-├── deploy/openwrt/            # OpenWrt procd init, installer, & .ipk builder
-│   ├── babyfeedbot.init
-│   ├── build_ipk.sh
-│   └── install_on_openwrt.sh
+├── deploy/
+│   ├── docker/                # Multi-arch Alpine Dockerfile & Compose
+│   │   ├── Dockerfile
+│   │   └── docker-compose.yml
+│   └── openwrt/               # OpenWrt procd init, installer, & .ipk builder
+│       ├── babyfeedbot.init
+│       ├── build_ipk.sh
+│       └── install_on_openwrt.sh
 ├── tests/
 │   └── test_core.py           # Unit tests
 ├── .env.example

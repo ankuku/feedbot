@@ -72,3 +72,4 @@ def is_chat_allowed(chat_id: int) -> bool:
 
 
 TIMEZONE_NAME: str = _read_env_value("TIMEZONE")
+DATA_DIR: Path = Path(_read_env_value("DATA_DIR") or Path(__file__).resolve().parent.parent)

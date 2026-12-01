@@ -1,0 +1,11 @@
+services:
+  babyfeedbot:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    container_name: babyfeedbot
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    volumes:
+      - ../../data:/data

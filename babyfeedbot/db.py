@@ -10,9 +10,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+from babyfeedbot.config import DATA_DIR
 from babyfeedbot.time_utils import LOCAL_TZ, now_local, to_local_iso, to_utc_iso
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "baby_tracker.db"
+DEFAULT_DB_PATH = DATA_DIR / "baby_tracker.db"
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,7 @@ class BabyTrackerDB:
         return conn
 
     def _init_schema(self) -> None:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.execute(
                 """
