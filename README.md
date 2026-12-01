@@ -171,3 +171,20 @@ All events are stored in `events` for easy querying and future charting (`pandas
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Roadmap & Ideas
+
+- **Visual Charts:** Generate daily mL intake, sleep-window, and diaper-frequency PNG plots straight from `baby_tracker.db`.
+- **Smart Reminders:** Optional gentle nudges if a feed hasn't been logged in a while.
+- **Custom Presets:** Configurable mL/oz presets and timezone via `.env`.
+
+---
+
+## Built for 3 AM Peace of Mind
+
+No ads, no subscriptions, no cloud lock-in, and no squinting at a spreadsheet while holding a sleepy baby in one arm. Just one tap, one clean log line, and back to sleep.
+
+If this little router-powered helper saves you and your partner a few groggy arguments over *"Wait, did we feed at 2:15 or 2:45?"*—star the repo, fork it, and make it your own. Happy parenting! 🍼👶✨
+
