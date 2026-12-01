@@ -5,7 +5,7 @@
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20only)-brightgreen)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **Eastern Time (EST/EDT)**—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
+A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **GMT/UTC** (or any configured timezone)—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
 
 ---
 
@@ -22,7 +22,7 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
   - **💾 Backup DB** (sends `baby_tracker.db` on demand, plus **automatic weekly backup** every 7 days)
   - **🗑️ Delete Entry** (tap any of the last 8 entries to remove a specific mistake)
 - **Clutter-free chat:** Edits menus in place, deletes temporary prompts/inputs, and keeps **1 summary line per entry + 1 floater** at the bottom.
-- **Zero external dependencies (OpenWrt bundle):** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`), with a built-in pure-Python US Eastern Time fallback when `tzdata` is absent.
+- **Zero external dependencies:** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`), defaulting to universal **GMT/UTC** (configurable via `TIMEZONE` in `.env`).
 
 ---
 
@@ -59,6 +59,10 @@ TELEGRAM_BOT_TOKEN=123456789:REPLACE_WITH_YOUR_BOTFATHER_TOKEN
 # Optional (recommended): Comma-separated Telegram chat/group IDs allowed to use the bot.
 # Leave blank initially, send /chatid in your group, then paste the ID here and restart.
 ALLOWED_CHAT_IDS=
+
+# Optional: Display & daily-summary timezone (defaults to UTC/GMT).
+# Examples: UTC, America/New_York, Europe/London, Asia/Kolkata
+TIMEZONE=UTC
 ```
 
 ### Getting your `ALLOWED_CHAT_IDS`
@@ -143,7 +147,7 @@ All events are stored in `events` for easy querying and future charting (`pandas
 | `event_type` | `TEXT` | `feed`, `diaper`, `sleep`, `wake`, or `poop` |
 | `amount_ml` | `REAL` | Feed volume in mL (`NULL` for other events) |
 | `event_time_utc` | `TEXT` | ISO-8601 UTC timestamp |
-| `event_time_est` | `TEXT` | ISO-8601 `America/New_York` timestamp |
+| `event_time_est` | `TEXT` | ISO-8601 configured-timezone timestamp |
 | `created_at_utc` | `TEXT` | ISO-8601 UTC insertion timestamp |
 
 ---
@@ -161,7 +165,7 @@ All events are stored in `events` for easy querying and future charting (`pandas
 │   ├── handlers.py            # Message, callback, and group-join handlers
 │   ├── keyboards.py           # Inline floater keyboards
 │   ├── tg_client.py           # Stdlib Telegram Bot API client (IPv4-pinned)
-│   └── time_utils.py          # EST/EDT timezone + manual time parser
+│   └── time_utils.py          # Timezone (GMT/UTC default) + manual time parser
 ├── deploy/openwrt/            # OpenWrt procd init & installer
 │   ├── babyfeedbot.init
 │   └── install_on_openwrt.sh

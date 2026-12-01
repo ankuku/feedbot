@@ -15,37 +15,37 @@ from babyfeedbot.keyboards import (
     more_keyboard,
     time_choice_keyboard,
 )
-from babyfeedbot.time_utils import EST_TZ, format_est, parse_manual_time
+from babyfeedbot.time_utils import LOCAL_TZ, format_local, parse_manual_time
 
 
 class TestTimeUtils(unittest.TestCase):
     def test_parse_manual_time_formats(self) -> None:
-        ref = datetime(2026, 11, 30, 19, 0, tzinfo=EST_TZ)
+        ref = datetime(2026, 11, 30, 19, 0, tzinfo=LOCAL_TZ)
 
         self.assertEqual(
             parse_manual_time("18:30", ref),
-            datetime(2026, 11, 30, 18, 30, tzinfo=EST_TZ),
+            datetime(2026, 11, 30, 18, 30, tzinfo=LOCAL_TZ),
         )
         self.assertEqual(
             parse_manual_time("6:15 PM", ref),
-            datetime(2026, 11, 30, 18, 15, tzinfo=EST_TZ),
+            datetime(2026, 11, 30, 18, 15, tzinfo=LOCAL_TZ),
         )
         self.assertEqual(
             parse_manual_time("-20m", ref),
-            datetime(2026, 11, 30, 18, 40, tzinfo=EST_TZ),
+            datetime(2026, 11, 30, 18, 40, tzinfo=LOCAL_TZ),
         )
         self.assertEqual(
             parse_manual_time("-1h30m", ref),
-            datetime(2026, 11, 30, 17, 30, tzinfo=EST_TZ),
+            datetime(2026, 11, 30, 17, 30, tzinfo=LOCAL_TZ),
         )
         self.assertEqual(
             parse_manual_time("23:30", ref),
-            datetime(2026, 11, 29, 23, 30, tzinfo=EST_TZ),
+            datetime(2026, 11, 29, 23, 30, tzinfo=LOCAL_TZ),
         )
 
-    def test_format_est(self) -> None:
-        dt = datetime(2026, 11, 30, 19, 5, tzinfo=EST_TZ)
-        self.assertEqual(format_est(dt), "7:05 PM EST")
+    def test_format_local(self) -> None:
+        dt = datetime(2026, 11, 30, 19, 5, tzinfo=LOCAL_TZ)
+        self.assertEqual(format_local(dt), "7:05 PM GMT")
 
 
 class TestDatabase(unittest.TestCase):
@@ -53,9 +53,9 @@ class TestDatabase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             db = BabyTrackerDB(Path(tmpdir) / "test.db")
             chat_id = -100123456
-            t1 = datetime(2026, 11, 30, 14, 0, tzinfo=EST_TZ)
-            t2 = datetime(2026, 11, 30, 15, 30, tzinfo=EST_TZ)
-            t3 = datetime(2026, 11, 30, 16, 0, tzinfo=EST_TZ)
+            t1 = datetime(2026, 11, 30, 14, 0, tzinfo=LOCAL_TZ)
+            t2 = datetime(2026, 11, 30, 15, 30, tzinfo=LOCAL_TZ)
+            t3 = datetime(2026, 11, 30, 16, 0, tzinfo=LOCAL_TZ)
 
             r_feed = db.log_event(
                 chat_id=chat_id,

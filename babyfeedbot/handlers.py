@@ -24,7 +24,7 @@ from babyfeedbot.keyboards import (
     time_choice_keyboard,
 )
 from babyfeedbot.tg_client import TelegramClient
-from babyfeedbot.time_utils import format_est, now_est, parse_manual_time
+from babyfeedbot.time_utils import format_local, now_local, parse_manual_time, tz_label
 
 
 @dataclass
@@ -113,7 +113,7 @@ def _commit_and_confirm(
 
     label = EVENT_LABELS[event_type]
     amt_str = f" *{format_amount(amount_ml)}*" if amount_ml is not None else ""
-    time_str = format_est(event_time)
+    time_str = format_local(event_time)
 
     bot.send_message(
         chat_id,
@@ -128,7 +128,7 @@ def _handle_undo(bot: TelegramClient, db: BabyTrackerDB, chat_id: int) -> None:
     if not removed:
         _post_fresh_floater(bot, chat_id, "Nothing to undo yet.")
         return
-    dt_str = format_est(datetime.fromisoformat(removed.event_time_est))
+    dt_str = format_local(datetime.fromisoformat(removed.event_time_est))
     amt_str = f" ({format_amount(removed.amount_ml)})" if removed.amount_ml is not None else ""
     bot.send_message(
         chat_id,
@@ -181,7 +181,7 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
             _post_fresh_floater(
                 bot,
                 chat_id,
-                f"{EVENT_LABELS[etype]} — choose time (EST):",
+                f"{EVENT_LABELS[etype]} — choose time ({tz_label()}):",
                 time_choice_keyboard(etype),
             )
         elif cmd == "/today":
@@ -214,7 +214,7 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
 
         floater_id = pending.floater_msg_id
         _cleanup_pending(bot, chat_id, user_id)
-        prompt_text = f"🍼 *Feed ({format_amount(amount_ml)})* — choose time (EST):"
+        prompt_text = f"🍼 *Feed ({format_amount(amount_ml)})* — choose time ({tz_label()}):"
         kb = time_choice_keyboard("feed", amount_ml)
         if floater_id is not None:
             bot.edit_message_text(chat_id, floater_id, prompt_text, parse_mode="Markdown", reply_markup=kb)
@@ -304,7 +304,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                f"{EVENT_LABELS[action]} — choose time (EST):",
+                f"{EVENT_LABELS[action]} — choose time ({tz_label()}):",
                 reply_markup=time_choice_keyboard(action),
             )
         return
@@ -321,12 +321,12 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             )
         elif sub == "csv":
             csv_bytes = db.export_csv_bytes(chat_id)
-            fname = f"baby_log_{now_est().strftime('%Y%m%d')}.csv"
+            fname = f"baby_log_{now_local().strftime('%Y%m%d')}.csv"
             bot.send_document(chat_id, fname, csv_bytes, caption="📤 Baby Tracker CSV export")
             _post_fresh_floater(bot, chat_id)
         elif sub == "backup":
             db_bytes = db.db_path.read_bytes()
-            fname = f"baby_tracker_{now_est().strftime('%Y%m%d')}.db"
+            fname = f"baby_tracker_{now_local().strftime('%Y%m%d')}.db"
             bot.send_document(chat_id, fname, db_bytes, caption="💾 SQLite database backup")
             _post_fresh_floater(bot, chat_id)
         elif sub == "del_list":
@@ -352,7 +352,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
         event_id = int(data.split(":", 1)[1])
         removed = db.delete_event_by_id(chat_id, event_id)
         if removed:
-            dt_str = format_est(datetime.fromisoformat(removed.event_time_est))
+            dt_str = format_local(datetime.fromisoformat(removed.event_time_est))
             amt_str = (
                 f" ({format_amount(removed.amount_ml)})"
                 if removed.amount_ml is not None
@@ -386,7 +386,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
         bot.edit_message_text(
             chat_id,
             message_id,
-            f"🍼 *Feed ({format_amount(amount_ml)})* — choose time (EST):",
+            f"🍼 *Feed ({format_amount(amount_ml)})* — choose time ({tz_label()}):",
             parse_mode="Markdown",
             reply_markup=time_choice_keyboard("feed", amount_ml),
         )
@@ -406,7 +406,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 user_id=user_id,
                 user_name=user_name,
                 event_type=event_type,
-                event_time=now_est(),
+                event_time=now_local(),
                 amount_ml=amount_ml,
                 source_floater_id=message_id,
             )
@@ -419,7 +419,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 user_id=user_id,
                 user_name=user_name,
                 event_type=event_type,
-                event_time=now_est() - timedelta(minutes=mins),
+                event_time=now_local() - timedelta(minutes=mins),
                 amount_ml=amount_ml,
                 source_floater_id=message_id,
             )
@@ -428,7 +428,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                f"{EVENT_LABELS[event_type]}{amt_txt} — choose time (EST):",
+                f"{EVENT_LABELS[event_type]}{amt_txt} — choose time ({tz_label()}):",
                 reply_markup=time_choice_keyboard(event_type, amount_ml),
             )
         elif mode == "manual":
@@ -436,7 +436,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                f"⌨️ {EVENT_LABELS[event_type]}{amt_txt} — pick offset or type time (EST):",
+                f"⌨️ {EVENT_LABELS[event_type]}{amt_txt} — pick offset or type time ({tz_label()}):",
                 reply_markup=manual_time_keyboard(event_type, amount_ml),
             )
         elif mode == "type":
@@ -444,7 +444,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             prompt = bot.send_message(
                 chat_id,
                 (
-                    f"⌨️ {md_escape(user_name)}, enter *EST time* for {EVENT_LABELS[event_type]}\n"
+                    f"⌨️ {md_escape(user_name)}, enter *{tz_label()} time* for {EVENT_LABELS[event_type]}\n"
                     "Examples: `18:30`, `6:30 PM`, or `-45m`"
                 ),
                 parse_mode="Markdown",

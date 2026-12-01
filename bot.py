@@ -11,7 +11,7 @@ from babyfeedbot.config import ALLOWED_CHAT_IDS, load_bot_token
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.handlers import handle_callback, handle_message, handle_my_chat_member
 from babyfeedbot.tg_client import TelegramClient
-from babyfeedbot.time_utils import now_est
+from babyfeedbot.time_utils import now_local, tz_label
 
 logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -38,7 +38,7 @@ def _maybe_run_weekly_backup(bot: TelegramClient, db: BabyTrackerDB) -> None:
         return
 
     db_bytes = db.db_path.read_bytes()
-    fname = f"baby_tracker_weekly_{now_est().strftime('%Y%m%d')}.db"
+    fname = f"baby_tracker_weekly_{now_local().strftime('%Y%m%d')}.db"
     for chat_id in ALLOWED_CHAT_IDS:
         try:
             bot.send_document(chat_id, fname, db_bytes, caption="💾 Weekly auto-backup")
@@ -61,8 +61,8 @@ def main() -> None:
                 {"command": "sleep", "description": "Log sleep start"},
                 {"command": "wake", "description": "Log wake up"},
                 {"command": "poop", "description": "Log poop"},
-                {"command": "today", "description": "Show today's summary (EST)"},
-                {"command": "week", "description": "Show 7-day summary (EST)"},
+                {"command": "today", "description": f"Show today's summary ({tz_label()})"},
+                {"command": "week", "description": f"Show 7-day summary ({tz_label()})"},
                 {"command": "undo", "description": "Undo the last entry"},
             ]
         },

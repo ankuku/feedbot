@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from babyfeedbot.config import EVENT_LABELS, FEED_PRESETS_ML
 from babyfeedbot.db import EventRecord
-from babyfeedbot.time_utils import format_est
+from babyfeedbot.time_utils import format_local
 
 
 def main_floater_keyboard() -> dict[str, Any]:
@@ -129,7 +129,7 @@ def delete_list_keyboard(events: list[EventRecord]) -> dict[str, Any]:
     """List recent entries so caregivers can delete any specific mistake."""
     rows = []
     for rec in events:
-        dt_str = format_est(datetime.fromisoformat(rec.event_time_est)).replace(" EST", "").replace(" EDT", "")
+        dt_str = format_local(datetime.fromisoformat(rec.event_time_est)).rsplit(" ", 1)[0]
         amt = ""
         if rec.amount_ml is not None:
             amt = f" {int(rec.amount_ml) if float(rec.amount_ml).is_integer() else rec.amount_ml:g}mL"

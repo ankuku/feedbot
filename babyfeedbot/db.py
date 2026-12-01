@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from babyfeedbot.time_utils import EST_TZ, now_est, to_est_iso, to_utc_iso
+from babyfeedbot.time_utils import LOCAL_TZ, now_local, to_local_iso, to_utc_iso
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "baby_tracker.db"
 
@@ -78,7 +78,7 @@ class BabyTrackerDB:
     ) -> EventRecord:
         """Insert a new event and return the stored record."""
         utc_iso = to_utc_iso(event_time)
-        est_iso = to_est_iso(event_time)
+        est_iso = to_local_iso(event_time)
         created_utc = to_utc_iso(datetime.now(timezone.utc))
 
         with self._connect() as conn:
@@ -168,8 +168,8 @@ class BabyTrackerDB:
         self, chat_id: int, reference: datetime | None = None
     ) -> dict:
         """Return today's (EST) totals and latest event per category."""
-        ref = (reference or now_est()).astimezone(EST_TZ)
-        start_of_day = datetime.combine(ref.date(), datetime.min.time(), tzinfo=EST_TZ)
+        ref = (reference or now_local()).astimezone(LOCAL_TZ)
+        start_of_day = datetime.combine(ref.date(), datetime.min.time(), tzinfo=LOCAL_TZ)
         end_of_day = start_of_day + timedelta(days=1)
 
         with self._connect() as conn:
@@ -295,8 +295,8 @@ class BabyTrackerDB:
         self, chat_id: int, days: int = 7, reference: datetime | None = None
     ) -> list[dict]:
         """Return per-day (EST) totals for the last `days` days, newest first."""
-        ref = (reference or now_est()).astimezone(EST_TZ)
-        today_start = datetime.combine(ref.date(), datetime.min.time(), tzinfo=EST_TZ)
+        ref = (reference or now_local()).astimezone(LOCAL_TZ)
+        today_start = datetime.combine(ref.date(), datetime.min.time(), tzinfo=LOCAL_TZ)
         window_start = today_start - timedelta(days=days - 1)
         window_end = today_start + timedelta(days=1)
 

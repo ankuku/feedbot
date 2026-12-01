@@ -69,3 +69,6 @@ ALLOWED_CHAT_IDS: set[int] = load_allowed_chat_ids()
 def is_chat_allowed(chat_id: int) -> bool:
     """Return True if allowlist is empty or chat_id is in ALLOWED_CHAT_IDS."""
     return not ALLOWED_CHAT_IDS or chat_id in ALLOWED_CHAT_IDS
+
+
+TIMEZONE_NAME: str = _read_env_value("TIMEZONE") or "UTC"

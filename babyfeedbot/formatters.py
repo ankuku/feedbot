@@ -6,7 +6,7 @@ from datetime import datetime
 
 from babyfeedbot.config import EVENT_LABELS
 from babyfeedbot.db import BabyTrackerDB
-from babyfeedbot.time_utils import format_ago, format_est, now_est
+from babyfeedbot.time_utils import format_ago, format_local, now_local, tz_label
 
 
 def md_escape(text: str) -> str:
@@ -32,9 +32,9 @@ def format_duration(delta_seconds: float) -> str:
 
 def format_today_text(db: BabyTrackerDB, chat_id: int) -> str:
     summary = db.get_today_summary(chat_id)
-    now = now_est()
+    now = now_local()
     lines = [
-        f"📊 *Summary for {summary['date_str']} (EST)*",
+        f"📊 *Summary for {summary['date_str']} ({tz_label(now)})*",
         f"• 🍼 Feeds: *{summary['feed_count']}* ({format_amount(summary['feed_total_ml'])})",
         f"• 🧷 Diapers: *{summary['diaper_count']}*",
         f"• 💩 Poops: *{summary['poop_count']}*",
@@ -49,7 +49,7 @@ def format_today_text(db: BabyTrackerDB, chat_id: int) -> str:
             if not rec:
                 continue
             dt = datetime.fromisoformat(rec.event_time_est)
-            dt_str = format_est(dt)
+            dt_str = format_local(dt)
             ago_str = format_ago(dt, now)
             extra = f" ({format_amount(rec.amount_ml)})" if rec.amount_ml is not None else ""
             lines.append(
@@ -60,7 +60,7 @@ def format_today_text(db: BabyTrackerDB, chat_id: int) -> str:
 
 def format_week_text(db: BabyTrackerDB, chat_id: int) -> str:
     days = db.get_week_summary(chat_id, days=7)
-    lines = ["📈 *Last 7 Days (EST)*"]
+    lines = [f"📈 *Last 7 Days ({tz_label()})*"]
     for d in days:
         ml_str = format_amount(d["feed_total_ml"])
         lines.append(
