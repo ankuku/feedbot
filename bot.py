@@ -21,6 +21,8 @@ logger = logging.getLogger("babyfeedbot")
 
 _BACKUP_INTERVAL_SECS = 7 * 24 * 3600
 _BACKUP_STAMP_FILE = DATA_DIR / ".last_backup"
+_RETRY_INTERVAL_SECS = 30
+_STARTUP_TIMEOUT_SECS = 10 * 60
 
 
 def _maybe_run_weekly_backup(bot: TelegramClient, db: BabyTrackerDB) -> None:
@@ -51,28 +53,33 @@ def main() -> None:
     bot = TelegramClient(load_bot_token())
     db = BabyTrackerDB()
 
-    bot.call(
-        "setMyCommands",
-        {
-            "commands": [
-                {"command": "menu", "description": "Show baby tracker menu"},
-                {"command": "feed", "description": "Log a feed (mL)"},
-                {"command": "diaper", "description": "Log a diaper change"},
-                {"command": "sleep", "description": "Log sleep start"},
-                {"command": "wake", "description": "Log wake up"},
-                {"command": "poop", "description": "Log poop"},
-                {"command": "today", "description": f"Show today's summary ({tz_label()})"},
-                {"command": "week", "description": f"Show 7-day summary ({tz_label()})"},
-                {"command": "chart", "description": "Show feed intake charts (7d/14d/30d)"},
-                {"command": "undo", "description": "Undo the last entry"},
-            ]
-        },
-    )
     logger.info("babyfeedmonitorbot (modular OpenWrt stdlib) started.")
 
+    commands_registered = False
+    startup_deadline = time.monotonic() + _STARTUP_TIMEOUT_SECS
     offset = 0
     while True:
         try:
+            if not commands_registered:
+                bot.call(
+                    "setMyCommands",
+                    {
+                        "commands": [
+                            {"command": "menu", "description": "Show baby tracker menu"},
+                            {"command": "feed", "description": "Log a feed (mL)"},
+                            {"command": "diaper", "description": "Log a diaper change"},
+                            {"command": "sleep", "description": "Log sleep start"},
+                            {"command": "wake", "description": "Log wake up"},
+                            {"command": "poop", "description": "Log poop"},
+                            {"command": "today", "description": f"Show today's summary ({tz_label()})"},
+                            {"command": "week", "description": f"Show 7-day summary ({tz_label()})"},
+                            {"command": "chart", "description": "Show feed intake charts (7d/14d/30d)"},
+                            {"command": "undo", "description": "Undo the last entry"},
+                        ]
+                    },
+                )
+                commands_registered = True
+
             _maybe_run_weekly_backup(bot, db)
             updates = bot.call(
                 "getUpdates",
@@ -95,11 +102,17 @@ def main() -> None:
                 except Exception as exc:
                     logger.exception("Failed handling update %s: %s", upd.get("update_id"), exc)
         except urllib.error.URLError as exc:
-            logger.warning("Network error: %s, retrying in 5s", exc)
-            time.sleep(5)
+            if not commands_registered and time.monotonic() >= startup_deadline:
+                logger.error("Startup network timeout after 10 minutes: %s", exc)
+                raise SystemExit(1) from exc
+            logger.warning("Network error: %s, retrying in %ss", exc, _RETRY_INTERVAL_SECS)
+            time.sleep(_RETRY_INTERVAL_SECS)
         except Exception as exc:
-            logger.exception("Unexpected error: %s, retrying in 5s", exc)
-            time.sleep(5)
+            if not commands_registered and time.monotonic() >= startup_deadline:
+                logger.error("Startup failed after 10 minutes: %s", exc)
+                raise SystemExit(1) from exc
+            logger.exception("Unexpected error: %s, retrying in %ss", exc, _RETRY_INTERVAL_SECS)
+            time.sleep(_RETRY_INTERVAL_SECS)
 
 
 if __name__ == "__main__":
