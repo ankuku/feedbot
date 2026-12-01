@@ -253,6 +253,15 @@ All events are stored in `events` for easy querying and future charting (`pandas
 
 ---
 
+## Engineering Highlights
+
+- **Zero-dependency runtime:** Custom `zlib`/`struct` PNG encoder, `multipart/form-data` uploader, and `sqlite3` persistence using only Python's standard library—no `pip` wheels or external chart APIs.
+- **Router-first footprint:** Packages into an architecture-independent ~15 KB OpenWrt `.ipk` (`procd` service + `conffiles` preservation) or a ~50 MB multi-arch (`amd64`/`arm64`) Alpine container.
+- **Hardened by design:** Outbound-only HTTPS long-polling (zero open WAN ports), IPv4 DNS pinning, `ALLOWED_CHAT_IDS` allowlist, and parameterized SQLite queries.
+- **Automated CI/CD:** Separate GitHub Actions pipelines for unit tests, tag-driven OpenWrt `.ipk` releases, and multi-arch Docker image publishing—with zero hardcoded version strings.
+
+---
+
 ## Project Structure
 
 ```text
