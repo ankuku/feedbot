@@ -1,9 +1,10 @@
 # Baby Feed & Care Monitor Bot (Telegram)
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)
-![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20Ready-00B5E2?logo=openwrt&logoColor=white)
-![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib%20only)-brightgreen)
-![License](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Python](https://img.shields.io/badge/Python-3.11%2B-334155?logo=python&logoColor=e2e8f0)
+![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20Ready-0f766e?logo=openwrt&logoColor=e2e8f0)
+![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-1e3a5f?logo=docker&logoColor=e2e8f0)
+![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib)-3f6212)
+![License](https://img.shields.io/badge/License-MIT-475569)
 
 A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **GMT/UTC** (or any configured timezone)—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
 
@@ -27,6 +28,42 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
 
 ---
 
+## Visual Preview
+
+Generated **100% locally** by the bot's pure-Python PNG renderer (`babyfeedbot/charts.py`)—shown below with sample data:
+
+![14-Day Feed Intake Chart](docs/sample_chart_14d.png)
+
+<details>
+<summary>Sample 7-Day Unicode Text Chart &amp; Today Summary</summary>
+
+```text
+📉 7-Day Feed Chart (GMT)
+Nov 24 ███████░ 690 mL
+Nov 25 ███████░ 640 mL
+Nov 26 ███████░ 700 mL
+Nov 27 ████████ 740 mL
+Nov 28 ███████░ 680 mL
+Nov 29 ████████ 720 mL
+Nov 30 ████████ 760 mL
+```
+
+```text
+📊 Summary for Nov 30, 2026 (GMT)
+• 🍼 Feeds: 6 (760 mL)
+• 🧷 Diapers: 5
+• 💩 Poops: 2
+• 😴 Sleeps: 3 | ☀️ Wakes: 3
+
+Latest (time since):
+• 🍼 Feed (120 mL) — 1h 45m ago (9:15 PM GMT, Alice)
+• 🧷 Diaper — 50m ago (10:10 PM GMT, Bob)
+```
+
+</details>
+
+---
+
 ## Why Telegram?
 
 - **Inline button floaters & in-place editing:** Caregivers can tap presets (`20–120 mL`, `-5m`..`-1h`) with one thumb at 3 AM without typing—and old menus clean up automatically.
@@ -39,9 +76,22 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
 
 ## Privacy & Security Model
 
+```mermaid
+flowchart LR
+    C["Caregivers (Telegram Group)"] <-->|"Encrypted Chat"| TG["Telegram Bot API (HTTPS)"]
+    TG <-->|"Outbound Long-Polling Only (No Open Ports)"| R["Your Router / Docker / PC (SQLite DB)"]
+
+    style C fill:#1e293b,stroke:#475569,color:#e2e8f0
+    style TG fill:#0f172a,stroke:#334155,color:#94a3b8
+    style R fill:#134e4a,stroke:#0f766e,color:#e2e8f0
+```
+
 - **Outbound-only connection:** The bot uses Telegram `getUpdates` long-polling over HTTPS. **No inbound ports are opened** on your router or firewall.
 - **Why each family creates their own bot:** A Telegram bot token maps 1-to-1 to a `@username`. Running two servers with the same token causes `409 Conflict` or split updates. By creating your own bot in `@BotFather` and hosting this code on your own hardware, **your baby's data never leaves your server and Telegram**.
 - **Group allowlist (`ALLOWED_CHAT_IDS`):** Restricts the bot to only your specific family group(s); all other chats and DMs are silently ignored.
+
+> [!TIP]
+> Set `ALLOWED_CHAT_IDS` in `.env` after running `/chatid` in your group so only your family's group can interact with your bot instance.
 
 ---
 
