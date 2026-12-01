@@ -1,0 +1,71 @@
+"""Configuration, environment loading, and shared constants."""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+FEED_PRESETS_ML = [20, 40, 60, 80, 100, 120]
+
+EVENT_LABELS = {
+    "feed": "🍼 Feed",
+    "diaper": "🧷 Diaper",
+    "sleep": "😴 Sleep",
+    "wake": "☀️ Wake up",
+    "poop": "💩 Poop",
+}
+
+_RAW_TOKEN_RE = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")
+_ENV_PATH = Path(__file__).parent / ".env"
+
+
+def _read_env_value(key: str) -> str:
+    val = os.getenv(key, "").strip()
+    if val:
+        return val
+    if _ENV_PATH.exists():
+        for raw_line in _ENV_PATH.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if "=" in line and not line.startswith("#"):
+                k, v = line.split("=", 1)
+                if k.strip() == key:
+                    return v.strip().strip('"').strip("'")
+    return ""
+
+
+def load_bot_token() -> str:
+    """Load Telegram bot token from environment or .env without external libs."""
+    for key in ("TELEGRAM_BOT_TOKEN", "BOT_TOKEN", "TOKEN"):
+        val = _read_env_value(key)
+        if val:
+            return val
+
+    if _ENV_PATH.exists():
+        for raw_line in _ENV_PATH.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if line and not line.startswith("#") and _RAW_TOKEN_RE.match(line):
+                return line
+
+    raise RuntimeError(
+        "Bot token not found. Put TELEGRAM_BOT_TOKEN=... or raw token in .env."
+    )
+
+
+def load_allowed_chat_ids() -> set[int]:
+    """Load optional comma-separated ALLOWED_CHAT_IDS from env or .env."""
+    raw = _read_env_value("ALLOWED_CHAT_IDS")
+    ids: set[int] = set()
+    for part in raw.split(","):
+        part = part.strip()
+        if part:
+            ids.add(int(part))
+    return ids
+
+
+ALLOWED_CHAT_IDS: set[int] = load_allowed_chat_ids()
+
+
+def is_chat_allowed(chat_id: int) -> bool:
+    """Return True if allowlist is empty or chat_id is in ALLOWED_CHAT_IDS."""
+    return not ALLOWED_CHAT_IDS or chat_id in ALLOWED_CHAT_IDS
