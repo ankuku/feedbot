@@ -7,10 +7,13 @@ PKG_ARCH="all"
 
 if [ -n "${1:-}" ]; then
     PKG_VERSION="$1"
+    FILE_TAG="$1"
 elif command -v git >/dev/null 2>&1 && git describe --tags --abbrev=0 >/dev/null 2>&1; then
     PKG_VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
+    FILE_TAG="$PKG_VERSION"
 else
-    PKG_VERSION="0.0.0-dev.$(git rev-parse --short HEAD 2>/dev/null || date -u +%Y%m%d)"
+    PKG_VERSION="$(date -u +%Y%m%d)"
+    FILE_TAG="latest"
 fi
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -71,7 +74,7 @@ printf '2.0\n' > "$WORK_DIR/debian-binary"
 tar --numeric-owner --owner=0 --group=0 -C "$CTRL_DIR" -czf "$WORK_DIR/control.tar.gz" .
 tar --numeric-owner --owner=0 --group=0 -C "$DATA_DIR" -czf "$WORK_DIR/data.tar.gz" .
 
-OUT_IPK="$DIST_DIR/${PKG_NAME}_${PKG_VERSION}_${PKG_ARCH}.ipk"
+OUT_IPK="$DIST_DIR/${PKG_NAME}_${FILE_TAG}_${PKG_ARCH}.ipk"
 tar --numeric-owner --owner=0 --group=0 -C "$WORK_DIR" -czf "$OUT_IPK" ./debian-binary ./control.tar.gz ./data.tar.gz
 
 echo "Built: $OUT_IPK"
