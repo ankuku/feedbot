@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
 
 from babyfeedbot.charts import render_feed_chart_png, render_unicode_chart
+from babyfeedbot.config import _read_env_int
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.keyboards import (
     charts_keyboard,
@@ -147,6 +149,18 @@ class TestCharts(unittest.TestCase):
 
         text = render_unicode_chart(sample[:7])
         self.assertIn("mL", text)
+
+
+class TestConfig(unittest.TestCase):
+    def test_read_env_int_guards(self) -> None:
+        os.environ["TEST_INT_BAD"] = "abc"
+        os.environ["TEST_INT_NEG"] = "-5"
+        try:
+            self.assertEqual(_read_env_int("TEST_INT_BAD", 30, min_value=1), 30)
+            self.assertEqual(_read_env_int("TEST_INT_NEG", 7, min_value=1), 1)
+        finally:
+            os.environ.pop("TEST_INT_BAD", None)
+            os.environ.pop("TEST_INT_NEG", None)
 
 
 if __name__ == "__main__":
