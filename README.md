@@ -77,6 +77,20 @@ TIMEZONE=UTC
 
 ## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi 4)
 
+### Option 1: Install via `.ipk` package (`v0.1.0`)
+Build `dist/babyfeedbot_0.1.0_all.ipk` locally (or download it from GitHub Releases):
+```bash
+sh deploy/openwrt/build_ipk.sh 0.1.0
+```
+Copy and install on your OpenWrt router (`opkg` automatically installs the Python stdlib dependencies):
+```sh
+opkg update
+opkg install /tmp/babyfeedbot_0.1.0_all.ipk
+vi /root/babyfeedbot/.env   # Add TELEGRAM_BOT_TOKEN (and optional ALLOWED_CHAT_IDS / TIMEZONE)
+/etc/init.d/babyfeedbot start
+```
+
+### Option 2: Manual copy + installer script
 The `deploy/openwrt/` directory provides `procd` + `opkg` Python 3 stdlib scripts (no `pip` needed).
 
 1. **Copy the app to your OpenWrt router** (replace `<ROUTER_IP>` with e.g. `192.168.1.1`):
@@ -166,8 +180,9 @@ All events are stored in `events` for easy querying and future charting (`pandas
 │   ├── keyboards.py           # Inline floater keyboards
 │   ├── tg_client.py           # Stdlib Telegram Bot API client (IPv4-pinned)
 │   └── time_utils.py          # Timezone (GMT/UTC default) + manual time parser
-├── deploy/openwrt/            # OpenWrt procd init & installer
+├── deploy/openwrt/            # OpenWrt procd init, installer, & .ipk builder
 │   ├── babyfeedbot.init
+│   ├── build_ipk.sh
 │   └── install_on_openwrt.sh
 ├── tests/
 │   └── test_core.py           # Unit tests

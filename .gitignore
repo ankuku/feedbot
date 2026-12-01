@@ -8,3 +8,5 @@ __pycache__/
 *.db-journal
 .last_backup
 **/.last_backup
+dist/
+*.ipk
