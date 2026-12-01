@@ -1,0 +1,173 @@
+# Baby Feed & Care Monitor Bot (Telegram)
+
+A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **Eastern Time (EST/EDT)**—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
+
+---
+
+## Features
+
+- **Group-first inline menus ("floaters"):**
+  - **🍼 Feed:** Even 2-column presets (`20`, `40`, `60`, `80`, `100`, `120 mL`) + **✏️ Other (mL)** for custom amounts.
+  - **🧷 Diaper**, **😴 Sleep**, **☀️ Wake up** (automatically calculates sleep duration), **💩 Poop**.
+  - **Time selection:** **🕒 Now** or **⌨️ Manual** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
+- **📊 Today:** Daily totals + **time since last** for each category (e.g. `1h 15m ago`).
+- **↩️ Undo & ⚙️ More:**
+  - **📈 7-Day Summary** (`/week`)
+  - **📤 Export CSV** (sends a `.csv` of all logged events straight to the chat)
+  - **💾 Backup DB** (sends `baby_tracker.db` on demand, plus **automatic weekly backup** every 7 days)
+  - **🗑️ Delete Entry** (tap any of the last 8 entries to remove a specific mistake)
+- **Clutter-free chat:** Edits menus in place, deletes temporary prompts/inputs, and keeps **1 summary line per entry + 1 floater** at the bottom.
+- **Zero external dependencies (OpenWrt bundle):** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`), with a built-in pure-Python US Eastern Time fallback when `tzdata` is absent.
+
+---
+
+## Privacy & Security Model
+
+- **Outbound-only connection:** The bot uses Telegram `getUpdates` long-polling over HTTPS. **No inbound ports are opened** on your router or firewall.
+- **Why each family creates their own bot:** A Telegram bot token maps 1-to-1 to a `@username`. Running two servers with the same token causes `409 Conflict` or split updates. By creating your own bot in `@BotFather` and hosting this code on your own hardware, **your baby's data never leaves your server and Telegram**.
+- **Group allowlist (`ALLOWED_CHAT_IDS`):** Restricts the bot to only your specific family group(s); all other chats and DMs are silently ignored.
+
+---
+
+## 1. Create Your Telegram Bot (`@BotFather`)
+
+1. Open Telegram and message **[@BotFather](https://t.me/BotFather)**.
+2. Send `/newbot` and follow the prompts:
+   - **Display Name:** e.g. `Baby Tracker`
+   - **Username:** must be globally unique and end in `bot`, e.g. `myfamily_baby_bot`
+3. Copy the **HTTP API Token** `@BotFather` gives you (looks like `123456789:ABCdef...`).
+4. **Disable Group Privacy** (so caregivers can type custom amounts/times without tapping "Reply"):
+   - In `@BotFather`, send `/mybots` → select your bot → **Bot Settings** → **Group Privacy** → **Turn off**.
+5. Add your bot to your **Telegram caregiver group**.
+6. **Promote the bot to Group Admin** with **Delete Messages** enabled (you can turn off all other admin permissions). This lets the bot delete temporary `/menu` commands and typed inputs to keep the chat clean, and refreshes the Group Privacy setting.
+
+---
+
+## 2. Configure Environment Variables (`.env`)
+
+Copy `openwrt_bundle/.env.example` to `.env` inside your deployment directory:
+
+```ini
+# Required: Token from @BotFather
+TELEGRAM_BOT_TOKEN=123456789:REPLACE_WITH_YOUR_BOTFATHER_TOKEN
+
+# Optional (recommended): Comma-separated Telegram chat/group IDs allowed to use the bot.
+# Leave blank initially, send /chatid in your group, then paste the ID here and restart.
+ALLOWED_CHAT_IDS=
+```
+
+### Getting your `ALLOWED_CHAT_IDS`
+1. Start the bot with `ALLOWED_CHAT_IDS=` left blank.
+2. In your Telegram group, send `/chatid`.
+3. The bot replies with a negative number (e.g. `-1001234567890`).
+4. Put `ALLOWED_CHAT_IDS=-1001234567890` into your `.env` file and restart the bot.
+
+> **Note:** If you later promote a normal group to a supergroup (e.g., when changing admin/history settings), Telegram changes its `chat_id` to `-100...`. Check your logs or run `/chatid` again and update `ALLOWED_CHAT_IDS`.
+
+---
+
+## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi 4)
+
+The `openwrt_bundle/` directory is built specifically for OpenWrt (`procd` + `opkg` Python 3 stdlib, no `pip` needed).
+
+1. **Copy the bundle to your OpenWrt router** (replace `<ROUTER_IP>` with e.g. `192.168.1.1`):
+   ```bash
+   scp -r openwrt_bundle root@<ROUTER_IP>:/root/babyfeedbot
+   ```
+   *(If Dropbear SSH complains about sftp, use `scp -O -r ...`.)*
+
+2. **Create `.env` on the router and lock permissions:**
+   ```bash
+   ssh root@<ROUTER_IP> "cp /root/babyfeedbot/.env.example /root/babyfeedbot/.env && chmod 600 /root/babyfeedbot/.env"
+   ```
+   Edit `/root/babyfeedbot/.env` on the router (`vi /root/babyfeedbot/.env`) and paste your `TELEGRAM_BOT_TOKEN`.
+
+3. **Run the OpenWrt installer:**
+   ```bash
+   ssh root@<ROUTER_IP> "sh /root/babyfeedbot/install_on_openwrt.sh"
+   ```
+   This installs `python3-light`, `python3-sqlite3`, `python3-openssl`, `python3-urllib`, `python3-email`, `python3-logging`, and `python3-codecs`, installs `/etc/init.d/babyfeedbot`, enables auto-start on boot, and starts the service.
+
+4. **Check status & logs:**
+   ```bash
+   ssh root@<ROUTER_IP> "/etc/init.d/babyfeedbot status && logread -e python3 | tail -n 15"
+   ```
+
+---
+
+## 3B. Hosting on Linux / macOS / Raspberry Pi OS
+
+You can run the exact same zero-dependency bundle with any Python 3.11+ installation:
+
+```bash
+cd openwrt_bundle
+cp .env.example .env
+# Edit .env and add your TELEGRAM_BOT_TOKEN
+python3 bot.py
+```
+
+*(Alternatively, the root `bot.py` uses `python-telegram-bot` + `python-dotenv` if you prefer that library.)*
+
+---
+
+## Bot Commands
+
+| Command | Action |
+| --- | --- |
+| `/menu` or `/start` | Post the main floater menu |
+| `/feed` | Jump to Feed amount selection (mL) |
+| `/diaper` | Log a diaper change |
+| `/sleep` | Log sleep start |
+| `/wake` | Log wake up (computes sleep duration) |
+| `/poop` | Log poop |
+| `/today` | Show today's summary + time since last |
+| `/week` | Show 7-day summary |
+| `/undo` | Remove the most recent entry |
+| `/chatid` | Print the current group's `chat_id` |
+
+---
+
+## SQLite Database Schema (`baby_tracker.db`)
+
+All events are stored in `events` for easy querying and future charting (`pandas`, `matplotlib`, etc.):
+
+| Column | Type | Description |
+| --- | --- | --- |
+| `id` | `INTEGER` | Auto-incrementing primary key |
+| `chat_id` | `INTEGER` | Telegram group/chat ID |
+| `user_id` | `INTEGER` | Telegram user ID of caregiver |
+| `user_name` | `TEXT` | Caregiver display name |
+| `event_type` | `TEXT` | `feed`, `diaper`, `sleep`, `wake`, or `poop` |
+| `amount_ml` | `REAL` | Feed volume in mL (`NULL` for other events) |
+| `event_time_utc` | `TEXT` | ISO-8601 UTC timestamp |
+| `event_time_est` | `TEXT` | ISO-8601 `America/New_York` timestamp |
+| `created_at_utc` | `TEXT` | ISO-8601 UTC insertion timestamp |
+
+---
+
+## Project Structure
+
+```text
+.
+├── openwrt_bundle/          # Zero-dependency production bot (OpenWrt / Linux / macOS)
+│   ├── bot.py               # Entrypoint, polling loop, weekly auto-backup
+│   ├── config.py            # .env loader & ALLOWED_CHAT_IDS allowlist
+│   ├── db.py                # SQLite schema, summaries, CSV export, delete-by-ID
+│   ├── formatters.py        # Today/week summaries & Markdown escaping
+│   ├── handlers.py          # Message, callback, and group-join handlers
+│   ├── keyboards.py         # Inline floater keyboards
+│   ├── tg_client.py         # Stdlib Telegram Bot API client (IPv4-pinned)
+│   ├── time_utils.py        # EST/EDT timezone + manual time parser
+│   ├── babyfeedbot.init     # OpenWrt procd init script
+│   ├── install_on_openwrt.sh
+│   └── .env.example
+├── tests/test_core.py       # Unit tests
+├── bot.py / db.py / time_utils.py  # python-telegram-bot variant
+└── README.md
+```
+
+## Running Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+```
