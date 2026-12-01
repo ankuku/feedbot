@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 FEED_PRESETS_ML = [20, 40, 60, 80, 100, 120]
+FEED_DURATION_PRESETS_MIN = [5, 10, 15, 20, 30]
 
 EVENT_LABELS = {
     "feed": "🍼 Feed",
@@ -14,6 +15,7 @@ EVENT_LABELS = {
     "sleep": "😴 Sleep",
     "wake": "☀️ Wake up",
     "poop": "💩 Poop",
+    "meds": "💊 Meds",
 }
 
 _RAW_TOKEN_RE = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")

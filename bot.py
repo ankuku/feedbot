@@ -75,9 +75,10 @@ def main() -> None:
                             {"command": "sleep", "description": "Log sleep start"},
                             {"command": "wake", "description": "Log wake up"},
                             {"command": "poop", "description": "Log poop"},
+                            {"command": "meds", "description": "Log vitamin D or medicine"},
                             {"command": "today", "description": f"Show today's summary ({tz_label()})"},
                             {"command": "week", "description": f"Show 7-day summary ({tz_label()})"},
-                            {"command": "chart", "description": "Show feed intake charts (7d/14d/30d)"},
+                            {"command": "chart", "description": "Show charts (feed, sleep, diaper, poop, meds)"},
                             {"command": "undo", "description": "Undo the last entry"},
                         ]
                     },

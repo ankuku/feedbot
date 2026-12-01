@@ -6,23 +6,33 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from babyfeedbot.charts import render_feed_chart_png, render_unicode_chart
+from babyfeedbot.charts import (
+    CHART_METRICS,
+    render_metric_chart_png,
+    render_unicode_chart,
+)
 from babyfeedbot.config import EVENT_LABELS, is_chat_allowed
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.formatters import (
-    format_amount,
     format_duration,
+    format_event_label,
+    format_record_detail,
     format_today_text,
     format_week_text,
     md_escape,
 )
 from babyfeedbot.keyboards import (
-    charts_keyboard,
+    breast_milk_mode_keyboard,
+    chart_metric_keyboard,
+    chart_range_keyboard,
     delete_list_keyboard,
     feed_amount_keyboard,
+    feed_duration_keyboard,
+    feed_source_keyboard,
     main_floater_keyboard,
-    manual_time_keyboard,
     more_keyboard,
+    optional_step_keyboard,
+    other_time_keyboard,
     time_choice_keyboard,
 )
 from babyfeedbot.tg_client import TelegramClient
@@ -30,17 +40,22 @@ from babyfeedbot.time_utils import format_local, now_local, parse_manual_time, t
 
 
 @dataclass
-class PendingAction:
-    """Tracks a user's in-progress manual input and temporary messages."""
+class DraftEvent:
+    """Tracks an in-progress event flow and all temporary messages to clean up."""
 
-    step: str  # "awaiting_feed_amount" | "awaiting_manual_time"
     event_type: str
+    feed_source: Optional[str] = None
     amount_ml: Optional[float] = None
+    duration_min: Optional[float] = None
+    event_time: Optional[datetime] = None
+    weight_g: Optional[float] = None
+    comment: Optional[str] = None
+    awaiting_step: Optional[str] = None
     floater_msg_id: Optional[int] = None
     temp_msg_ids: list[int] = field(default_factory=list)
 
 
-PENDING_INPUTS: dict[tuple[int, int], PendingAction] = {}
+DRAFTS: dict[tuple[int, int], DraftEvent] = {}
 LAST_FLOATER_MSG_ID: dict[int, int] = {}
 
 
@@ -70,35 +85,78 @@ def _post_fresh_floater(
     return msg_id
 
 
-def _cleanup_pending(bot: TelegramClient, chat_id: int, user_id: int) -> None:
-    pending = PENDING_INPUTS.pop((chat_id, user_id), None)
-    if not pending:
+def _cleanup_temps(bot: TelegramClient, chat_id: int, draft: Optional[DraftEvent]) -> None:
+    if not draft:
         return
-    for mid in pending.temp_msg_ids:
+    for mid in draft.temp_msg_ids:
         bot.delete_message_safe(chat_id, mid)
+    draft.temp_msg_ids.clear()
 
 
-def _commit_and_confirm(
+def _discard_draft(bot: TelegramClient, chat_id: int, user_id: int) -> None:
+    draft = DRAFTS.pop((chat_id, user_id), None)
+    _cleanup_temps(bot, chat_id, draft)
+
+
+def _draft_header(draft: DraftEvent) -> str:
+    return format_event_label(
+        draft.event_type,
+        feed_source=draft.feed_source,
+        amount_ml=draft.amount_ml,
+        duration_min=draft.duration_min,
+        weight_g=draft.weight_g,
+    )
+
+
+def _time_back_cb(draft: DraftEvent) -> str:
+    if draft.event_type == "feed":
+        if draft.duration_min is not None:
+            return "bm_mode:duration"
+        if draft.feed_source == "breast_milk":
+            return "bm_mode:amount"
+        return "feed_src:formula"
+    return "nav:menu"
+
+
+def _show_optional_step(
+    bot: TelegramClient,
+    chat_id: int,
+    draft: DraftEvent,
+    *,
+    edit_msg_id: Optional[int] = None,
+) -> None:
+    assert draft.event_time is not None
+    time_str = format_local(draft.event_time)
+    text = f"{_draft_header(draft)} at *{time_str}*\nAdd optional details or tap Skip:"
+    kb = optional_step_keyboard(include_weight=(draft.event_type == "diaper"))
+    if edit_msg_id is not None:
+        bot.edit_message_text(chat_id, edit_msg_id, text, parse_mode="Markdown", reply_markup=kb)
+        draft.floater_msg_id = edit_msg_id
+    else:
+        draft.floater_msg_id = _post_fresh_floater(bot, chat_id, text, kb)
+
+
+def _commit_draft(
     bot: TelegramClient,
     db: BabyTrackerDB,
     *,
     chat_id: int,
     user_id: int,
     user_name: str,
-    event_type: str,
-    event_time: datetime,
-    amount_ml: Optional[float],
-    source_floater_id: Optional[int] = None,
+    draft: DraftEvent,
 ) -> None:
-    """Log event, clean temporary messages, post 1-line summary + 1 fresh floater."""
-    _cleanup_pending(bot, chat_id, user_id)
-    if source_floater_id is not None:
-        bot.delete_message_safe(chat_id, source_floater_id)
-        if LAST_FLOATER_MSG_ID.get(chat_id) == source_floater_id:
+    """Persist draft event, delete temp/floater messages, post 1-line log + fresh floater."""
+    _cleanup_temps(bot, chat_id, draft)
+    DRAFTS.pop((chat_id, user_id), None)
+
+    if draft.floater_msg_id is not None:
+        bot.delete_message_safe(chat_id, draft.floater_msg_id)
+        if LAST_FLOATER_MSG_ID.get(chat_id) == draft.floater_msg_id:
             LAST_FLOATER_MSG_ID.pop(chat_id, None)
 
+    event_time = draft.event_time or now_local()
     duration_note = ""
-    if event_type == "wake":
+    if draft.event_type == "wake":
         last_sleep = db.get_last_sleep_before(chat_id, event_time)
         if last_sleep and event_time > last_sleep:
             dur = format_duration((event_time - last_sleep).total_seconds())
@@ -108,18 +166,22 @@ def _commit_and_confirm(
         chat_id=chat_id,
         user_id=user_id,
         user_name=user_name,
-        event_type=event_type,
+        event_type=draft.event_type,
         event_time=event_time,
-        amount_ml=amount_ml,
+        amount_ml=draft.amount_ml,
+        feed_source=draft.feed_source,
+        duration_min=draft.duration_min,
+        weight_g=draft.weight_g,
+        comment=draft.comment,
     )
 
-    label = EVENT_LABELS[event_type]
-    amt_str = f" *{format_amount(amount_ml)}*" if amount_ml is not None else ""
+    label_str = _draft_header(draft)
     time_str = format_local(event_time)
+    comment_str = f" 💬 _{md_escape(draft.comment)}_" if draft.comment else ""
 
     bot.send_message(
         chat_id,
-        f"{label}{amt_str}: *{time_str}*{duration_note} (_{md_escape(user_name)}_)",
+        f"{label_str}: *{time_str}*{duration_note} (_{md_escape(user_name)}_){comment_str}",
         parse_mode="Markdown",
     )
     _post_fresh_floater(bot, chat_id)
@@ -131,10 +193,10 @@ def _handle_undo(bot: TelegramClient, db: BabyTrackerDB, chat_id: int) -> None:
         _post_fresh_floater(bot, chat_id, "Nothing to undo yet.")
         return
     dt_str = format_local(datetime.fromisoformat(removed.event_time_est))
-    amt_str = f" ({format_amount(removed.amount_ml)})" if removed.amount_ml is not None else ""
     bot.send_message(
         chat_id,
-        f"↩️ Removed: {EVENT_LABELS[removed.event_type]}{amt_str} at {dt_str}",
+        f"↩️ Removed: {format_record_detail(removed)} at {dt_str}",
+        parse_mode="Markdown",
     )
     _post_fresh_floater(bot, chat_id)
 
@@ -172,38 +234,46 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
     if text.startswith("/"):
         cmd = text.split()[0].split("@")[0].lower()
         bot.delete_message_safe(chat_id, msg_id)
+        _discard_draft(bot, chat_id, user_id)
+
         if cmd in ("/start", "/menu"):
             _post_fresh_floater(bot, chat_id)
         elif cmd == "/feed":
-            _post_fresh_floater(
-                bot, chat_id, "🍼 *Feed*: choose amount (mL):", feed_amount_keyboard()
+            fid = _post_fresh_floater(
+                bot, chat_id, "🍼 *Feed*: choose type:", feed_source_keyboard()
             )
-        elif cmd in ("/diaper", "/sleep", "/wake", "/poop"):
+            DRAFTS[(chat_id, user_id)] = DraftEvent(event_type="feed", floater_msg_id=fid)
+        elif cmd in ("/diaper", "/sleep", "/wake", "/poop", "/meds"):
             etype = cmd[1:]
-            _post_fresh_floater(
+            fid = _post_fresh_floater(
                 bot,
                 chat_id,
                 f"{EVENT_LABELS[etype]}: choose time ({tz_label()}):",
-                time_choice_keyboard(etype),
+                time_choice_keyboard(),
             )
+            DRAFTS[(chat_id, user_id)] = DraftEvent(event_type=etype, floater_msg_id=fid)
         elif cmd == "/today":
             _post_fresh_floater(bot, chat_id, format_today_text(db, chat_id))
         elif cmd == "/week":
             _post_fresh_floater(bot, chat_id, format_week_text(db, chat_id), more_keyboard())
         elif cmd == "/chart":
-            _post_fresh_floater(bot, chat_id, "📊 *Feed Charts*: choose range:", charts_keyboard())
+            _post_fresh_floater(
+                bot, chat_id, "📊 *Charts*: choose a metric:", chart_metric_keyboard()
+            )
         elif cmd == "/undo":
             _handle_undo(bot, db, chat_id)
         return
 
-    pending = PENDING_INPUTS.get((chat_id, user_id))
-    if not pending:
+    draft = DRAFTS.get((chat_id, user_id))
+    if not draft or not draft.awaiting_step:
         return
 
     if msg_id is not None:
-        pending.temp_msg_ids.append(msg_id)
+        draft.temp_msg_ids.append(msg_id)
 
-    if pending.step == "awaiting_feed_amount":
+    step = draft.awaiting_step
+
+    if step == "awaiting_feed_amount":
         cleaned = text.lower().replace("ml", "").strip()
         try:
             amount_ml = float(cleaned)
@@ -213,37 +283,93 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
             warn = bot.send_message(
                 chat_id, "⚠️ Enter a valid number in mL (e.g. `95`):", parse_mode="Markdown"
             )
-            pending.temp_msg_ids.append(warn["message_id"])
+            draft.temp_msg_ids.append(warn["message_id"])
             return
 
-        floater_id = pending.floater_msg_id
-        _cleanup_pending(bot, chat_id, user_id)
-        prompt_text = f"🍼 *Feed ({format_amount(amount_ml)})*: choose time ({tz_label()}):"
-        kb = time_choice_keyboard("feed", amount_ml)
-        if floater_id is not None:
-            bot.edit_message_text(chat_id, floater_id, prompt_text, parse_mode="Markdown", reply_markup=kb)
+        draft.amount_ml = amount_ml
+        draft.duration_min = None
+        draft.awaiting_step = None
+        _cleanup_temps(bot, chat_id, draft)
+        prompt_text = f"{_draft_header(draft)}: choose time ({tz_label()}):"
+        kb = time_choice_keyboard(_time_back_cb(draft))
+        if draft.floater_msg_id is not None:
+            bot.edit_message_text(
+                chat_id, draft.floater_msg_id, prompt_text, parse_mode="Markdown", reply_markup=kb
+            )
         else:
-            _post_fresh_floater(bot, chat_id, prompt_text, kb)
+            draft.floater_msg_id = _post_fresh_floater(bot, chat_id, prompt_text, kb)
         return
 
-    if pending.step == "awaiting_manual_time":
+    if step == "awaiting_feed_duration":
+        cleaned = text.lower().replace("min", "").replace("m", "").strip()
+        try:
+            mins = float(cleaned)
+            if mins <= 0 or mins > 240:
+                raise ValueError
+        except ValueError:
+            warn = bot.send_message(
+                chat_id, "⚠️ Enter a valid duration in minutes (e.g. `18`):", parse_mode="Markdown"
+            )
+            draft.temp_msg_ids.append(warn["message_id"])
+            return
+
+        draft.duration_min = mins
+        draft.amount_ml = None
+        draft.awaiting_step = None
+        _cleanup_temps(bot, chat_id, draft)
+        prompt_text = f"{_draft_header(draft)}: choose time ({tz_label()}):"
+        kb = time_choice_keyboard(_time_back_cb(draft))
+        if draft.floater_msg_id is not None:
+            bot.edit_message_text(
+                chat_id, draft.floater_msg_id, prompt_text, parse_mode="Markdown", reply_markup=kb
+            )
+        else:
+            draft.floater_msg_id = _post_fresh_floater(bot, chat_id, prompt_text, kb)
+        return
+
+    if step == "awaiting_other_time":
         try:
             event_time = parse_manual_time(text)
         except ValueError as exc:
             warn = bot.send_message(chat_id, f"⚠️ {exc}")
-            pending.temp_msg_ids.append(warn["message_id"])
+            draft.temp_msg_ids.append(warn["message_id"])
             return
 
-        _commit_and_confirm(
+        draft.event_time = event_time
+        draft.awaiting_step = None
+        _cleanup_temps(bot, chat_id, draft)
+        _show_optional_step(bot, chat_id, draft, edit_msg_id=draft.floater_msg_id)
+        return
+
+    if step == "awaiting_weight":
+        cleaned = text.lower().replace("g", "").strip()
+        try:
+            grams = float(cleaned)
+            if grams < 0 or grams > 2000:
+                raise ValueError
+        except ValueError:
+            warn = bot.send_message(
+                chat_id, "⚠️ Enter a valid diaper weight in grams (e.g. `45`):", parse_mode="Markdown"
+            )
+            draft.temp_msg_ids.append(warn["message_id"])
+            return
+
+        draft.weight_g = grams
+        draft.awaiting_step = None
+        _cleanup_temps(bot, chat_id, draft)
+        _show_optional_step(bot, chat_id, draft, edit_msg_id=draft.floater_msg_id)
+        return
+
+    if step == "awaiting_comment":
+        draft.comment = text[:200]
+        draft.awaiting_step = None
+        _commit_draft(
             bot,
             db,
             chat_id=chat_id,
             user_id=user_id,
             user_name=user_name,
-            event_type=pending.event_type,
-            event_time=event_time,
-            amount_ml=pending.amount_ml,
-            source_floater_id=pending.floater_msg_id,
+            draft=draft,
         )
 
 
@@ -266,7 +392,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
     LAST_FLOATER_MSG_ID[chat_id] = message_id
 
     if data in ("nav:menu", "nav:cancel"):
-        _cleanup_pending(bot, chat_id, user_id)
+        _discard_draft(bot, chat_id, user_id)
         bot.edit_message_text(
             chat_id,
             message_id,
@@ -278,13 +404,15 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
 
     if data.startswith("act:"):
         action = data.split(":", 1)[1]
+        _discard_draft(bot, chat_id, user_id)
         if action == "feed":
+            DRAFTS[(chat_id, user_id)] = DraftEvent(event_type="feed", floater_msg_id=message_id)
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                "🍼 *Feed*: choose amount (mL):",
+                "🍼 *Feed*: choose type:",
                 parse_mode="Markdown",
-                reply_markup=feed_amount_keyboard(),
+                reply_markup=feed_source_keyboard(),
             )
         elif action == "today":
             bot.edit_message_text(
@@ -294,8 +422,6 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 parse_mode="Markdown",
                 reply_markup=main_floater_keyboard(),
             )
-        elif action == "undo":
-            _handle_undo(bot, db, chat_id)
         elif action == "more":
             bot.edit_message_text(
                 chat_id,
@@ -304,13 +430,231 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 parse_mode="Markdown",
                 reply_markup=more_keyboard(),
             )
-        elif action in ("diaper", "sleep", "wake", "poop"):
+        elif action in ("diaper", "sleep", "wake", "poop", "meds"):
+            DRAFTS[(chat_id, user_id)] = DraftEvent(event_type=action, floater_msg_id=message_id)
             bot.edit_message_text(
                 chat_id,
                 message_id,
                 f"{EVENT_LABELS[action]}: choose time ({tz_label()}):",
-                reply_markup=time_choice_keyboard(action),
+                reply_markup=time_choice_keyboard("nav:menu"),
             )
+        return
+
+    if data.startswith("feed_src:"):
+        source = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id)) or DraftEvent(event_type="feed")
+        draft.event_type = "feed"
+        draft.feed_source = source
+        draft.amount_ml = None
+        draft.duration_min = None
+        draft.floater_msg_id = message_id
+        DRAFTS[(chat_id, user_id)] = draft
+
+        if source == "formula":
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "🍼 *Formula*: choose amount (mL):",
+                parse_mode="Markdown",
+                reply_markup=feed_amount_keyboard(),
+            )
+        else:
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "🤱 *Breast milk*: log by amount or duration?",
+                parse_mode="Markdown",
+                reply_markup=breast_milk_mode_keyboard(),
+            )
+        return
+
+    if data.startswith("bm_mode:"):
+        mode = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id)) or DraftEvent(
+            event_type="feed", feed_source="breast_milk"
+        )
+        draft.feed_source = "breast_milk"
+        draft.floater_msg_id = message_id
+        DRAFTS[(chat_id, user_id)] = draft
+
+        if mode == "amount":
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "🤱 *Breast milk*: choose amount (mL):",
+                parse_mode="Markdown",
+                reply_markup=feed_amount_keyboard(),
+            )
+        else:
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "🤱 *Breast milk*: choose nursing duration (min):",
+                parse_mode="Markdown",
+                reply_markup=feed_duration_keyboard(),
+            )
+        return
+
+    if data.startswith("feed_amt:"):
+        choice = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id)) or DraftEvent(event_type="feed")
+        draft.floater_msg_id = message_id
+        DRAFTS[(chat_id, user_id)] = draft
+
+        if choice == "other":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                f"✏️ {md_escape(user_name)}, enter feed amount in *mL* (e.g. `95`):",
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_feed_amount"
+            draft.temp_msg_ids.append(prompt["message_id"])
+            return
+
+        draft.amount_ml = float(choice)
+        draft.duration_min = None
+        bot.edit_message_text(
+            chat_id,
+            message_id,
+            f"{_draft_header(draft)}: choose time ({tz_label()}):",
+            parse_mode="Markdown",
+            reply_markup=time_choice_keyboard(_time_back_cb(draft)),
+        )
+        return
+
+    if data.startswith("feed_dur:"):
+        choice = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id)) or DraftEvent(
+            event_type="feed", feed_source="breast_milk"
+        )
+        draft.floater_msg_id = message_id
+        DRAFTS[(chat_id, user_id)] = draft
+
+        if choice == "other":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                f"✏️ {md_escape(user_name)}, enter nursing duration in *min* (e.g. `18`):",
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_feed_duration"
+            draft.temp_msg_ids.append(prompt["message_id"])
+            return
+
+        draft.duration_min = float(choice)
+        draft.amount_ml = None
+        bot.edit_message_text(
+            chat_id,
+            message_id,
+            f"{_draft_header(draft)}: choose time ({tz_label()}):",
+            parse_mode="Markdown",
+            reply_markup=time_choice_keyboard(_time_back_cb(draft)),
+        )
+        return
+
+    if data.startswith("time:"):
+        mode = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id))
+        if not draft:
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "👶 *Baby Tracker*: tap an option:",
+                parse_mode="Markdown",
+                reply_markup=main_floater_keyboard(),
+            )
+            return
+
+        draft.floater_msg_id = message_id
+
+        if mode == "now":
+            draft.event_time = now_local()
+            _show_optional_step(bot, chat_id, draft, edit_msg_id=message_id)
+        elif mode.startswith("ago"):
+            mins = int(mode[3:])
+            draft.event_time = now_local() - timedelta(minutes=mins)
+            _show_optional_step(bot, chat_id, draft, edit_msg_id=message_id)
+        elif mode == "other":
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                f"⌨️ {_draft_header(draft)}: pick offset or type time ({tz_label()}):",
+                parse_mode="Markdown",
+                reply_markup=other_time_keyboard(),
+            )
+        elif mode == "back":
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                f"{_draft_header(draft)}: choose time ({tz_label()}):",
+                parse_mode="Markdown",
+                reply_markup=time_choice_keyboard(_time_back_cb(draft)),
+            )
+        elif mode == "type":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                (
+                    f"⌨️ {md_escape(user_name)}, enter *{tz_label()} time* for {_draft_header(draft)}\n"
+                    "Examples: `18:30`, `6:30 PM`, or `-45m`"
+                ),
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_other_time"
+            draft.temp_msg_ids.append(prompt["message_id"])
+        return
+
+    if data.startswith("opt:"):
+        action = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id))
+        if not draft:
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "👶 *Baby Tracker*: tap an option:",
+                parse_mode="Markdown",
+                reply_markup=main_floater_keyboard(),
+            )
+            return
+
+        draft.floater_msg_id = message_id
+
+        if action == "skip":
+            _commit_draft(
+                bot,
+                db,
+                chat_id=chat_id,
+                user_id=user_id,
+                user_name=user_name,
+                draft=draft,
+            )
+        elif action == "back":
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                f"{_draft_header(draft)}: choose time ({tz_label()}):",
+                parse_mode="Markdown",
+                reply_markup=time_choice_keyboard(_time_back_cb(draft)),
+            )
+        elif action == "weight":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                f"⚖️ {md_escape(user_name)}, enter diaper weight in *grams* (e.g. `45`):",
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_weight"
+            draft.temp_msg_ids.append(prompt["message_id"])
+        elif action == "comment":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                f"💬 {md_escape(user_name)}, enter a short comment (e.g. `spit up a little`):",
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_comment"
+            draft.temp_msg_ids.append(prompt["message_id"])
         return
 
     if data.startswith("more:"):
@@ -319,9 +663,9 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                "📊 *Feed Charts*: choose range:",
+                "📊 *Charts*: choose a metric:",
                 parse_mode="Markdown",
-                reply_markup=charts_keyboard(),
+                reply_markup=chart_metric_keyboard(),
             )
         elif sub == "week":
             bot.edit_message_text(
@@ -341,6 +685,8 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             fname = f"baby_tracker_{now_local().strftime('%Y%m%d')}.db"
             bot.send_document(chat_id, fname, db_bytes, caption="💾 SQLite database backup")
             _post_fresh_floater(bot, chat_id)
+        elif sub == "undo":
+            _handle_undo(bot, db, chat_id)
         elif sub == "del_list":
             events = db.get_recent_events(chat_id, limit=8)
             if not events:
@@ -360,24 +706,40 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 )
         return
 
-    if data.startswith("chart:"):
-        choice = data.split(":", 1)[1]
-        if choice == "unicode7":
+    if data.startswith("chart_m:"):
+        metric = data.split(":", 1)[1]
+        label = CHART_METRICS[metric]["label"]
+        bot.edit_message_text(
+            chat_id,
+            message_id,
+            f"📊 *{label}*: choose range:",
+            parse_mode="Markdown",
+            reply_markup=chart_range_keyboard(metric),
+        )
+        return
+
+    if data.startswith("chart_r:"):
+        _, metric, rng = data.split(":", 2)
+        label = CHART_METRICS[metric]["label"]
+        if rng == "u7":
             days_data = db.get_week_summary(chat_id, days=7)
-            text_chart = f"📉 *7-Day Feed Chart ({tz_label()})*\n{render_unicode_chart(days_data)}"
+            text_chart = (
+                f"📉 *7-Day {label} ({tz_label()})*\n"
+                f"{render_unicode_chart(days_data, metric=metric)}"
+            )
             bot.edit_message_text(
                 chat_id,
                 message_id,
                 text_chart,
                 parse_mode="Markdown",
-                reply_markup=charts_keyboard(),
+                reply_markup=chart_range_keyboard(metric),
             )
             return
 
-        days_count = int(choice)
+        days_count = int(rng)
         days_data = db.get_week_summary(chat_id, days=days_count)
-        png_bytes = render_feed_chart_png(days_data, tz_name=tz_label())
-        fname = f"feed_chart_{days_count}d_{now_local().strftime('%Y%m%d')}.png"
+        png_bytes = render_metric_chart_png(days_data, metric=metric, tz_name=tz_label())
+        fname = f"baby_{metric}_{days_count}d_{now_local().strftime('%Y%m%d')}.png"
         bot.delete_message_safe(chat_id, message_id)
         if LAST_FLOATER_MSG_ID.get(chat_id) == message_id:
             LAST_FLOATER_MSG_ID.pop(chat_id, None)
@@ -385,7 +747,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             chat_id,
             fname,
             png_bytes,
-            caption=f"📊 Daily Feed Intake: Last {days_count} Days ({tz_label()})",
+            caption=f"📊 {label}: Last {days_count} Days ({tz_label()})",
         )
         _post_fresh_floater(bot, chat_id)
         return
@@ -395,109 +757,13 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
         removed = db.delete_event_by_id(chat_id, event_id)
         if removed:
             dt_str = format_local(datetime.fromisoformat(removed.event_time_est))
-            amt_str = (
-                f" ({format_amount(removed.amount_ml)})"
-                if removed.amount_ml is not None
-                else ""
-            )
             bot.send_message(
                 chat_id,
-                f"🗑️ Deleted: {EVENT_LABELS[removed.event_type]}{amt_str} at {dt_str}",
+                f"🗑️ Deleted: {format_record_detail(removed)} at {dt_str}",
+                parse_mode="Markdown",
             )
         _post_fresh_floater(bot, chat_id)
         return
-
-    if data.startswith("feed_amt:"):
-        choice = data.split(":", 1)[1]
-        if choice == "other":
-            _cleanup_pending(bot, chat_id, user_id)
-            prompt = bot.send_message(
-                chat_id,
-                f"✏️ {md_escape(user_name)}, enter feed amount in *mL* (e.g. `95`):",
-                parse_mode="Markdown",
-            )
-            PENDING_INPUTS[(chat_id, user_id)] = PendingAction(
-                step="awaiting_feed_amount",
-                event_type="feed",
-                floater_msg_id=message_id,
-                temp_msg_ids=[prompt["message_id"]],
-            )
-            return
-
-        amount_ml = float(choice)
-        bot.edit_message_text(
-            chat_id,
-            message_id,
-            f"🍼 *Feed ({format_amount(amount_ml)})*: choose time ({tz_label()}):",
-            parse_mode="Markdown",
-            reply_markup=time_choice_keyboard("feed", amount_ml),
-        )
-        return
-
-    if data.startswith("time:"):
-        parts = data.split(":")
-        mode = parts[1]
-        event_type = parts[2]
-        amount_ml = float(parts[3]) if len(parts) > 3 and parts[3] else None
-
-        if mode == "now":
-            _commit_and_confirm(
-                bot,
-                db,
-                chat_id=chat_id,
-                user_id=user_id,
-                user_name=user_name,
-                event_type=event_type,
-                event_time=now_local(),
-                amount_ml=amount_ml,
-                source_floater_id=message_id,
-            )
-        elif mode.startswith("ago"):
-            mins = int(mode[3:])
-            _commit_and_confirm(
-                bot,
-                db,
-                chat_id=chat_id,
-                user_id=user_id,
-                user_name=user_name,
-                event_type=event_type,
-                event_time=now_local() - timedelta(minutes=mins),
-                amount_ml=amount_ml,
-                source_floater_id=message_id,
-            )
-        elif mode == "back":
-            amt_txt = f" ({format_amount(amount_ml)})" if amount_ml is not None else ""
-            bot.edit_message_text(
-                chat_id,
-                message_id,
-                f"{EVENT_LABELS[event_type]}{amt_txt}: choose time ({tz_label()}):",
-                reply_markup=time_choice_keyboard(event_type, amount_ml),
-            )
-        elif mode == "manual":
-            amt_txt = f" ({format_amount(amount_ml)})" if amount_ml is not None else ""
-            bot.edit_message_text(
-                chat_id,
-                message_id,
-                f"⌨️ {EVENT_LABELS[event_type]}{amt_txt}: pick offset or type time ({tz_label()}):",
-                reply_markup=manual_time_keyboard(event_type, amount_ml),
-            )
-        elif mode == "type":
-            _cleanup_pending(bot, chat_id, user_id)
-            prompt = bot.send_message(
-                chat_id,
-                (
-                    f"⌨️ {md_escape(user_name)}, enter *{tz_label()} time* for {EVENT_LABELS[event_type]}\n"
-                    "Examples: `18:30`, `6:30 PM`, or `-45m`"
-                ),
-                parse_mode="Markdown",
-            )
-            PENDING_INPUTS[(chat_id, user_id)] = PendingAction(
-                step="awaiting_manual_time",
-                event_type=event_type,
-                amount_ml=amount_ml,
-                floater_msg_id=message_id,
-                temp_msg_ids=[prompt["message_id"]],
-            )
 
 
 def handle_my_chat_member(bot: TelegramClient, cmu: dict[str, Any]) -> None:

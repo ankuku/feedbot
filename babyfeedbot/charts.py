@@ -6,7 +6,6 @@ import struct
 import zlib
 from typing import Iterable
 
-# Compact 3x5 pixel bitmap font for digits, uppercase letters, and punctuation.
 _FONT_3X5: dict[str, tuple[int, ...]] = {
     "0": (0b111, 0b101, 0b101, 0b101, 0b111),
     "1": (0b010, 0b110, 0b010, 0b010, 0b111),
@@ -52,10 +51,62 @@ _FONT_3X5: dict[str, tuple[int, ...]] = {
 _BG = (18, 24, 38)
 _GRID = (40, 50, 72)
 _AXIS = (110, 125, 155)
-_BAR = (56, 189, 248)
 _AVG_LINE = (251, 191, 36)
 _TEXT = (226, 232, 240)
 _MUTED = (148, 163, 184)
+
+CHART_METRICS: dict[str, dict] = {
+    "feed": {
+        "key": "feed_total_ml",
+        "title": "DAILY FEED ML",
+        "label": "🍼 Feed (mL)",
+        "unit": "ML",
+        "display_unit": "mL",
+        "color": (56, 189, 248),
+        "min_y": 200,
+        "step": 100,
+    },
+    "sleep": {
+        "key": "sleep_hours",
+        "title": "DAILY SLEEP HRS",
+        "label": "😴 Sleep (hrs)",
+        "unit": "HR",
+        "display_unit": "h",
+        "color": (167, 139, 250),
+        "min_y": 8,
+        "step": 4,
+    },
+    "diaper": {
+        "key": "diaper_count",
+        "title": "DAILY DIAPERS",
+        "label": "🧷 Diapers",
+        "unit": "",
+        "display_unit": "",
+        "color": (52, 211, 153),
+        "min_y": 4,
+        "step": 2,
+    },
+    "poop": {
+        "key": "poop_count",
+        "title": "DAILY POOPS",
+        "label": "💩 Poops",
+        "unit": "",
+        "display_unit": "",
+        "color": (251, 146, 60),
+        "min_y": 4,
+        "step": 2,
+    },
+    "meds": {
+        "key": "meds_count",
+        "title": "DAILY MEDS",
+        "label": "💊 Meds",
+        "unit": "",
+        "display_unit": "",
+        "color": (244, 114, 182),
+        "min_y": 4,
+        "step": 2,
+    },
+}
 
 
 class _Canvas:
@@ -65,11 +116,6 @@ class _Canvas:
         self.width = width
         self.height = height
         self.buf = bytearray(bg * (width * height))
-
-    def set_px(self, x: int, y: int, color: tuple[int, int, int]) -> None:
-        if 0 <= x < self.width and 0 <= y < self.height:
-            idx = (y * self.width + x) * 3
-            self.buf[idx : idx + 3] = bytes(color)
 
     def fill_rect(
         self, x0: int, y0: int, x1: int, y1: int, color: tuple[int, int, int]
@@ -113,7 +159,7 @@ class _Canvas:
         stride = self.width * 3
         raw = bytearray()
         for y in range(self.height):
-            raw.append(0)  # PNG filter type 0 (None)
+            raw.append(0)
             start = y * stride
             raw.extend(self.buf[start : start + stride])
 
@@ -134,12 +180,23 @@ class _Canvas:
         )
 
 
-def render_feed_chart_png(
+def _fmt_val(val: float, is_float: bool) -> str:
+    if is_float and not float(val).is_integer():
+        return f"{val:.1f}"
+    return str(int(round(val)))
+
+
+def render_metric_chart_png(
     days_newest_first: Iterable[dict],
+    metric: str = "feed",
     tz_name: str = "GMT",
 ) -> bytes:
-    """Render a bar chart PNG of daily feed intake (mL) for 7, 14, or 30 days."""
-    days = list(reversed(list(days_newest_first)))  # oldest -> newest
+    """Render a bar chart PNG for any metric (feed, sleep, diaper, poop, meds)."""
+    cfg = CHART_METRICS[metric]
+    key = cfg["key"]
+    is_float = metric == "sleep"
+
+    days = list(reversed(list(days_newest_first)))
     n = max(1, len(days))
 
     width, height = 760, 380
@@ -149,42 +206,35 @@ def render_feed_chart_png(
 
     canvas = _Canvas(width, height, _BG)
 
-    values = [float(d["feed_total_ml"]) for d in days]
+    values = [float(d.get(key, 0.0)) for d in days]
     max_val = max(values) if values else 0.0
-    y_max = max(200, int(((max_val * 1.15) // 100 + 1) * 100))
+    step = cfg["step"]
+    y_max = max(cfg["min_y"], int(((max_val * 1.15) // step + 1) * step))
     avg_val = sum(values) / n if n else 0.0
 
-    # Title & legend
     canvas.draw_text(
         left,
         16,
-        f"DAILY FEED ML - LAST {n} DAYS ({tz_name})",
+        f"{cfg['title']} - LAST {n} DAYS ({tz_name})",
         _TEXT,
         scale=2,
     )
-    canvas.draw_text(
-        width - 175,
-        18,
-        f"AVG:{int(round(avg_val))}ML",
-        _AVG_LINE,
-        scale=2,
-    )
+    avg_txt = f"AVG:{_fmt_val(avg_val, is_float)}{cfg['unit']}"
+    canvas.draw_text(width - 185, 18, avg_txt, _AVG_LINE, scale=2)
 
-    # Horizontal gridlines & Y-axis ticks (0%, 25%, 50%, 75%, 100%)
     for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
         y = top + int(plot_h * (1.0 - frac))
         line_color = _AXIS if frac == 0.0 else _GRID
         canvas.fill_rect(left, y, width - right, y + 1, line_color)
-        tick_val = int(round(y_max * frac))
-        canvas.draw_text(10, y - 5, str(tick_val), _MUTED, scale=2)
+        tick_val = _fmt_val(y_max * frac, is_float and y_max <= 12)
+        canvas.draw_text(10, y - 5, tick_val, _MUTED, scale=2)
 
-    # Bars
     slot_w = plot_w / n
     bar_w = max(4, int(slot_w * 0.62))
     label_step = 1 if n <= 10 else (2 if n <= 16 else 5)
 
     for idx, day in enumerate(days):
-        val = float(day["feed_total_ml"])
+        val = float(day.get(key, 0.0))
         x_center = int(left + (idx + 0.5) * slot_w)
         x0 = x_center - bar_w // 2
         x1 = x0 + bar_w
@@ -192,21 +242,18 @@ def render_feed_chart_png(
         y0 = top + plot_h - bar_h
         y1 = top + plot_h
         if bar_h > 0:
-            canvas.fill_rect(x0, y0, x1, y1, _BAR)
+            canvas.fill_rect(x0, y0, x1, y1, cfg["color"])
 
-        # Value label on top for 7/14-day views
         if n <= 14 and val > 0:
-            val_str = str(int(round(val)))
+            val_str = _fmt_val(val, is_float)
             tx = x_center - (len(val_str) * 4)
             canvas.draw_text(tx, max(top + 2, y0 - 12), val_str, _TEXT, scale=1)
 
-        # X-axis date label (MM/DD)
         if idx % label_step == 0 or idx == n - 1:
             short_date = day["date_label"].split()[-1]
             tx = x_center - (len(short_date) * 4)
             canvas.draw_text(tx, height - bottom + 12, short_date, _MUTED, scale=2)
 
-    # Dashed average line
     if avg_val > 0:
         avg_y = top + int(plot_h * (1.0 - min(1.0, avg_val / y_max)))
         for x in range(left, width - right, 10):
@@ -215,18 +262,34 @@ def render_feed_chart_png(
     return canvas.to_png()
 
 
-def render_unicode_chart(days_newest_first: Iterable[dict]) -> str:
-    """Render a compact Unicode bar chart string for quick text previews."""
+def render_feed_chart_png(
+    days_newest_first: Iterable[dict],
+    tz_name: str = "GMT",
+) -> bytes:
+    """Backward-compatible wrapper for daily feed mL chart."""
+    return render_metric_chart_png(days_newest_first, metric="feed", tz_name=tz_name)
+
+
+def render_unicode_chart(
+    days_newest_first: Iterable[dict],
+    metric: str = "feed",
+) -> str:
+    """Render a compact Unicode bar chart string for any metric."""
+    cfg = CHART_METRICS[metric]
+    key = cfg["key"]
+    is_float = metric == "sleep"
+    unit = f" {cfg['display_unit']}" if cfg["display_unit"] else ""
+
     days = list(reversed(list(days_newest_first)))
-    max_val = max((float(d["feed_total_ml"]) for d in days), default=0.0)
+    max_val = max((float(d.get(key, 0.0)) for d in days), default=0.0)
     blocks = " ▁▂▃▄▅▆▇█"
     lines = []
     for d in days:
-        val = float(d["feed_total_ml"])
+        val = float(d.get(key, 0.0))
         ratio = (val / max_val) if max_val > 0 else 0.0
         filled = int(round(ratio * 8))
         bar = "█" * filled + "░" * (8 - filled)
         if val > 0 and filled == 0:
             bar = blocks[1] + "░" * 7
-        lines.append(f"`{d['date_label']}` {bar} *{int(round(val))} mL*")
+        lines.append(f"`{d['date_label']}` {bar} *{_fmt_val(val, is_float)}{unit}*")
     return "\n".join(lines)

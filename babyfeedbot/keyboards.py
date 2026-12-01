@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
-from babyfeedbot.config import EVENT_LABELS, FEED_PRESETS_ML
+from babyfeedbot.config import EVENT_LABELS, FEED_DURATION_PRESETS_MIN, FEED_PRESETS_ML
 from babyfeedbot.db import EventRecord
 from babyfeedbot.time_utils import format_local
 
@@ -23,11 +23,41 @@ def main_floater_keyboard() -> dict[str, Any]:
             ],
             [
                 {"text": "💩 Poop", "callback_data": "act:poop"},
-                {"text": "📊 Today", "callback_data": "act:today"},
+                {"text": "💊 Meds", "callback_data": "act:meds"},
             ],
             [
-                {"text": "↩️ Undo", "callback_data": "act:undo"},
+                {"text": "📊 Today", "callback_data": "act:today"},
                 {"text": "⚙️ More", "callback_data": "act:more"},
+            ],
+        ]
+    }
+
+
+def feed_source_keyboard() -> dict[str, Any]:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🍼 Formula", "callback_data": "feed_src:formula"},
+                {"text": "🤱 Breast milk", "callback_data": "feed_src:breast_milk"},
+            ],
+            [
+                {"text": "⬅️ Back", "callback_data": "nav:menu"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
+            ],
+        ]
+    }
+
+
+def breast_milk_mode_keyboard() -> dict[str, Any]:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "🍼 Amount (mL)", "callback_data": "bm_mode:amount"},
+                {"text": "⏱️ Duration (min)", "callback_data": "bm_mode:duration"},
+            ],
+            [
+                {"text": "⬅️ Back", "callback_data": "act:feed"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]
     }
@@ -53,22 +83,34 @@ def feed_amount_keyboard() -> dict[str, Any]:
     return {"inline_keyboard": rows}
 
 
-def _amt_suffix(amount_ml: Optional[float]) -> str:
-    if amount_ml is None:
-        return ""
-    return f":{int(amount_ml) if float(amount_ml).is_integer() else amount_ml}"
+def feed_duration_keyboard() -> dict[str, Any]:
+    rows = [
+        [
+            {"text": f"{FEED_DURATION_PRESETS_MIN[0]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[0]}"},
+            {"text": f"{FEED_DURATION_PRESETS_MIN[1]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[1]}"},
+        ],
+        [
+            {"text": f"{FEED_DURATION_PRESETS_MIN[2]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[2]}"},
+            {"text": f"{FEED_DURATION_PRESETS_MIN[3]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[3]}"},
+        ],
+        [
+            {"text": f"{FEED_DURATION_PRESETS_MIN[4]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[4]}"},
+            {"text": "✏️ Other (min)", "callback_data": "feed_dur:other"},
+        ],
+        [
+            {"text": "⬅️ Back", "callback_data": "feed_src:breast_milk"},
+            {"text": "❌ Cancel", "callback_data": "nav:cancel"},
+        ],
+    ]
+    return {"inline_keyboard": rows}
 
 
-def time_choice_keyboard(
-    event_type: str, amount_ml: Optional[float] = None
-) -> dict[str, Any]:
-    amt_part = _amt_suffix(amount_ml)
-    back_cb = "act:feed" if event_type == "feed" else "nav:menu"
+def time_choice_keyboard(back_cb: str = "nav:menu") -> dict[str, Any]:
     return {
         "inline_keyboard": [
             [
-                {"text": "🕒 Now", "callback_data": f"time:now:{event_type}{amt_part}"},
-                {"text": "⌨️ Manual", "callback_data": f"time:manual:{event_type}{amt_part}"},
+                {"text": "🕒 Now", "callback_data": "time:now"},
+                {"text": "⌨️ Other", "callback_data": "time:other"},
             ],
             [
                 {"text": "⬅️ Back", "callback_data": back_cb},
@@ -78,35 +120,57 @@ def time_choice_keyboard(
     }
 
 
-def manual_time_keyboard(
-    event_type: str, amount_ml: Optional[float] = None
-) -> dict[str, Any]:
+def other_time_keyboard() -> dict[str, Any]:
     """Quick relative-time buttons + Type exact time option."""
-    amt_part = _amt_suffix(amount_ml)
     return {
         "inline_keyboard": [
             [
-                {"text": "-5m", "callback_data": f"time:ago5:{event_type}{amt_part}"},
-                {"text": "-10m", "callback_data": f"time:ago10:{event_type}{amt_part}"},
+                {"text": "-5m", "callback_data": "time:ago5"},
+                {"text": "-10m", "callback_data": "time:ago10"},
             ],
             [
-                {"text": "-15m", "callback_data": f"time:ago15:{event_type}{amt_part}"},
-                {"text": "-30m", "callback_data": f"time:ago30:{event_type}{amt_part}"},
+                {"text": "-15m", "callback_data": "time:ago15"},
+                {"text": "-30m", "callback_data": "time:ago30"},
             ],
             [
-                {"text": "-1h", "callback_data": f"time:ago60:{event_type}{amt_part}"},
-                {"text": "⌨️ Type time", "callback_data": f"time:type:{event_type}{amt_part}"},
+                {"text": "-1h", "callback_data": "time:ago60"},
+                {"text": "⌨️ Type time", "callback_data": "time:type"},
             ],
             [
-                {"text": "⬅️ Back", "callback_data": f"time:back:{event_type}{amt_part}"},
+                {"text": "⬅️ Back", "callback_data": "time:back"},
                 {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]
     }
 
 
+def optional_step_keyboard(include_weight: bool = False) -> dict[str, Any]:
+    """Post-time optional step for comments (and diaper weight)."""
+    rows = [
+        [
+            {"text": "⏭️ Skip", "callback_data": "opt:skip"},
+            {"text": "✏️ Add comment", "callback_data": "opt:comment"},
+        ]
+    ]
+    if include_weight:
+        rows.append(
+            [
+                {"text": "⚖️ Weight (g)", "callback_data": "opt:weight"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
+            ]
+        )
+    else:
+        rows.append(
+            [
+                {"text": "⬅️ Back", "callback_data": "opt:back"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
+            ]
+        )
+    return {"inline_keyboard": rows}
+
+
 def more_keyboard() -> dict[str, Any]:
-    """Secondary menu for charts, weekly summary, exports, backups, and entry deletion."""
+    """Secondary menu for charts, weekly summary, exports, backups, undo, and delete."""
     return {
         "inline_keyboard": [
             [
@@ -118,27 +182,51 @@ def more_keyboard() -> dict[str, Any]:
                 {"text": "💾 Backup DB", "callback_data": "more:backup"},
             ],
             [
+                {"text": "↩️ Undo Last", "callback_data": "more:undo"},
                 {"text": "🗑️ Delete Entry", "callback_data": "more:del_list"},
+            ],
+            [
                 {"text": "⬅️ Back", "callback_data": "nav:menu"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]
     }
 
 
-def charts_keyboard() -> dict[str, Any]:
-    """Chart range selection menu."""
+def chart_metric_keyboard() -> dict[str, Any]:
+    """Choose which metric to chart."""
     return {
         "inline_keyboard": [
             [
-                {"text": "📊 7 Days (PNG)", "callback_data": "chart:7"},
-                {"text": "📊 14 Days (PNG)", "callback_data": "chart:14"},
+                {"text": "🍼 Feed (mL)", "callback_data": "chart_m:feed"},
+                {"text": "😴 Sleep (hrs)", "callback_data": "chart_m:sleep"},
             ],
             [
-                {"text": "📊 30 Days (PNG)", "callback_data": "chart:30"},
-                {"text": "📉 7 Days (Text)", "callback_data": "chart:unicode7"},
+                {"text": "🧷 Diapers", "callback_data": "chart_m:diaper"},
+                {"text": "💩 Poops", "callback_data": "chart_m:poop"},
             ],
             [
+                {"text": "💊 Meds", "callback_data": "chart_m:meds"},
                 {"text": "⬅️ Back", "callback_data": "act:more"},
+            ],
+        ]
+    }
+
+
+def chart_range_keyboard(metric: str) -> dict[str, Any]:
+    """Chart range selection menu for a chosen metric."""
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "📊 7 Days (PNG)", "callback_data": f"chart_r:{metric}:7"},
+                {"text": "📊 14 Days (PNG)", "callback_data": f"chart_r:{metric}:14"},
+            ],
+            [
+                {"text": "📊 30 Days (PNG)", "callback_data": f"chart_r:{metric}:30"},
+                {"text": "📉 7 Days (Text)", "callback_data": f"chart_r:{metric}:u7"},
+            ],
+            [
+                {"text": "⬅️ Back", "callback_data": "more:charts"},
                 {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]
@@ -150,11 +238,15 @@ def delete_list_keyboard(events: list[EventRecord]) -> dict[str, Any]:
     rows = []
     for rec in events:
         dt_str = format_local(datetime.fromisoformat(rec.event_time_est)).rsplit(" ", 1)[0]
-        amt = ""
+        detail = ""
         if rec.amount_ml is not None:
-            amt = f" {int(rec.amount_ml) if float(rec.amount_ml).is_integer() else rec.amount_ml:g}mL"
+            detail = f" {int(rec.amount_ml) if float(rec.amount_ml).is_integer() else rec.amount_ml:g}mL"
+        elif rec.duration_min is not None:
+            detail = f" {int(rec.duration_min) if float(rec.duration_min).is_integer() else rec.duration_min:g}m"
+        elif rec.weight_g is not None:
+            detail = f" {int(rec.weight_g) if float(rec.weight_g).is_integer() else rec.weight_g:g}g"
         label = EVENT_LABELS.get(rec.event_type, rec.event_type)
-        btn_text = f"❌ {label}{amt} · {dt_str} ({rec.user_name})"
+        btn_text = f"❌ {label}{detail} · {dt_str} ({rec.user_name})"
         rows.append([{"text": btn_text, "callback_data": f"del:{rec.id}"}])
 
     rows.append(

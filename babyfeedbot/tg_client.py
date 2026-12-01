@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import socket
 import urllib.error
 import urllib.request
 from typing import Any, Optional
+
+logger = logging.getLogger("babyfeedbot.tg")
 
 # Force IPv4 DNS resolution so environments with broken IPv6 don't time out.
 _orig_getaddrinfo = socket.getaddrinfo
@@ -179,7 +182,7 @@ class TelegramClient:
         )
 
     def delete_message_safe(self, chat_id: int, message_id: Optional[int]) -> None:
-        """Delete a message, ignoring errors if already deleted or lacking perms."""
+        """Delete a message, logging if Telegram rejects deletion."""
         if message_id is None:
             return
         try:
@@ -188,8 +191,8 @@ class TelegramClient:
                 {"chat_id": chat_id, "message_id": message_id},
                 timeout=10,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not delete message %s in chat %s: %s", message_id, chat_id, exc)
 
     def answer_callback_query(self, callback_query_id: str) -> None:
         try:

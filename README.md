@@ -15,16 +15,17 @@ A lightweight, **self-hosted baby tracker** and **Telegram baby feeding log** fo
 ## Features
 
 - **Group-first inline menus ("floaters"):**
-  - **🍼 Feed:** Even 2-column presets (`20`, `40`, `60`, `80`, `100`, `120 mL`) + **✏️ Other (mL)** for custom amounts.
-  - **🧷 Diaper**, **😴 Sleep**, **☀️ Wake up** (automatically calculates sleep duration), **💩 Poop**.
-  - **Time selection:** **🕒 Now** or **⌨️ Manual** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
-- **📊 Today:** Daily totals + **time since last** for each category (e.g. `1h 15m ago`).
-- **↩️ Undo & ⚙️ More:**
-  - **📊 Charts** (`/chart`): pure-Python PNG feed intake charts (**7, 14, and 30 days**) + 7-day Unicode text chart
+  - **🍼 Feed:** Choose **Formula** (`20–120 mL` presets or custom) or **Breast milk** (**Amount in mL** or **Duration in min**: `5–30 min` presets or custom).
+  - **🧷 Diaper** (with optional **Weight in grams**), **😴 Sleep**, **☀️ Wake up** (calculates sleep duration), **💩 Poop**, and **💊 Meds** (Vitamin D / medicine).
+  - **Time selection:** **🕒 Now** or **⌨️ Other** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
+  - **Optional details:** Add a **💬 Comment** after any entry (or tap **⏭️ Skip** in 1 tap).
+- **📊 Today:** Daily totals (including **total sleep duration** and nursing minutes) + **time since last** for each category (e.g. `1h 15m ago`).
+- **⚙️ More:**
+  - **📊 Charts** (`/chart`): pure-Python PNG charts (**7, 14, and 30 days**) + 7-day Unicode text charts for **Feed**, **Sleep**, **Diapers**, **Poops**, and **Meds**
   - **📈 7-Day Summary** (`/week`)
   - **📤 Export CSV** (sends a `.csv` of all logged events straight to the chat)
   - **💾 Backup DB** (sends `baby_tracker.db` on demand, plus **automatic weekly backup** every 7 days)
-  - **🗑️ Delete Entry** (tap any of the last 8 entries to remove a specific mistake)
+  - **↩️ Undo Last** (`/undo`) & **🗑️ Delete Entry** (tap any of the last 8 entries to remove a specific mistake)
 - **Clutter-free chat:** Edits menus in place, deletes temporary prompts/inputs, and keeps **1 summary line per entry + 1 floater** at the bottom.
 - **Zero external dependencies:** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`, `zlib`), auto-detecting the system/router timezone (falling back to **GMT/UTC**, or configurable via `TIMEZONE` in `.env`).
 
@@ -224,14 +225,15 @@ docker run -d --name babyfeedbot --restart unless-stopped \
 | Command | Action |
 | --- | --- |
 | `/menu` or `/start` | Post the main floater menu |
-| `/feed` | Jump to Feed amount selection (mL) |
-| `/diaper` | Log a diaper change |
+| `/feed` | Jump to Feed type selection (Formula / Breast milk) |
+| `/diaper` | Log a diaper change (with optional weight) |
 | `/sleep` | Log sleep start |
 | `/wake` | Log wake up (computes sleep duration) |
 | `/poop` | Log poop |
-| `/today` | Show today's summary + time since last |
+| `/meds` | Log vitamin D or medicine |
+| `/today` | Show today's summary + total sleep + time since last |
 | `/week` | Show 7-day summary |
-| `/chart` | Show feed intake charts (7d/14d/30d PNG or 7d text) |
+| `/chart` | Show charts (Feed, Sleep, Diapers, Poops, Meds) |
 | `/undo` | Remove the most recent entry |
 | `/chatid` | Print the current group's `chat_id` |
 
@@ -247,8 +249,12 @@ All events are stored in `events` for easy querying and future charting (`pandas
 | `chat_id` | `INTEGER` | Telegram group/chat ID |
 | `user_id` | `INTEGER` | Telegram user ID of caregiver |
 | `user_name` | `TEXT` | Caregiver display name |
-| `event_type` | `TEXT` | `feed`, `diaper`, `sleep`, `wake`, or `poop` |
-| `amount_ml` | `REAL` | Feed volume in mL (`NULL` for other events) |
+| `event_type` | `TEXT` | `feed`, `diaper`, `sleep`, `wake`, `poop`, or `meds` |
+| `feed_source` | `TEXT` | `formula` or `breast_milk` (`NULL` for non-feeds) |
+| `amount_ml` | `REAL` | Feed volume in mL (`NULL` for non-volume events) |
+| `duration_min` | `REAL` | Nursing duration in minutes (`NULL` if not timed) |
+| `weight_g` | `REAL` | Optional diaper weight in grams |
+| `comment` | `TEXT` | Optional caregiver note |
 | `event_time_utc` | `TEXT` | ISO-8601 UTC timestamp |
 | `event_time_est` | `TEXT` | ISO-8601 configured-timezone timestamp |
 | `created_at_utc` | `TEXT` | ISO-8601 UTC insertion timestamp |
