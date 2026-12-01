@@ -1,12 +1,14 @@
 # Baby Feed & Care Monitor Bot (Telegram)
 
+[![CI & OpenWrt Release](https://github.com/ankuku/feedbot/actions/workflows/ci-release.yml/badge.svg)](https://github.com/ankuku/feedbot/actions/workflows/ci-release.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/ankuku/feedbot?color=0ea5e9)](https://github.com/ankuku/feedbot/releases)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20Ready-00B5E2?logo=openwrt&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib)-2EA44F)
 ![License](https://img.shields.io/badge/License-MIT-EAB308)
 
-A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **GMT/UTC** (or any configured timezone), with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
+A lightweight, **self-hosted baby tracker** and **Telegram baby feeding log** for two or more caregivers. Designed as a zero-dependency **OpenWrt Telegram bot** and Docker-ready **baby sleep and diaper tracker**, it logs feeds (mL), diapers, sleep/wake duration, and poops in SQLite with inline button menus ("floaters"), clean chat auto-cleanup, and dark-mode PNG charts.
 
 ---
 
