@@ -27,6 +27,16 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
 
 ---
 
+## Why Telegram?
+
+- **Inline button floaters & in-place editing:** Caregivers can tap presets (`20–120 mL`, `-5m`..`-1h`) with one thumb at 3 AM without typing—and old menus clean up automatically.
+- **Native group chats + outbound-only polling:** Works seamlessly in a shared family group with zero open router ports or public webhooks.
+- **Free & zero-lock-in:** Creating a bot via `@BotFather` takes ~1 minute with no business verification or per-message fees.
+
+*(Support for other platforms such as Signal or WhatsApp may be considered in the future if there is enough community demand.)*
+
+---
+
 ## Privacy & Security Model
 
 - **Outbound-only connection:** The bot uses Telegram `getUpdates` long-polling over HTTPS. **No inbound ports are opened** on your router or firewall.
