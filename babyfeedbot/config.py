@@ -71,5 +71,13 @@ def is_chat_allowed(chat_id: int) -> bool:
     return not ALLOWED_CHAT_IDS or chat_id in ALLOWED_CHAT_IDS
 
 
+def _read_env_int(key: str, default: int) -> int:
+    raw = _read_env_value(key)
+    return int(raw) if raw else default
+
+
 TIMEZONE_NAME: str = _read_env_value("TIMEZONE")
 DATA_DIR: Path = Path(_read_env_value("DATA_DIR") or Path(__file__).resolve().parent.parent)
+RETRY_INTERVAL_SECS: int = _read_env_int("RETRY_INTERVAL_SECS", 30)
+STARTUP_TIMEOUT_SECS: int = _read_env_int("STARTUP_TIMEOUT_SECS", 600)
+BACKUP_INTERVAL_SECS: int = _read_env_int("BACKUP_INTERVAL_DAYS", 7) * 24 * 3600

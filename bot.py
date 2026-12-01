@@ -7,7 +7,14 @@ import time
 import urllib.error
 from pathlib import Path
 
-from babyfeedbot.config import ALLOWED_CHAT_IDS, DATA_DIR, load_bot_token
+from babyfeedbot.config import (
+    ALLOWED_CHAT_IDS,
+    BACKUP_INTERVAL_SECS,
+    DATA_DIR,
+    RETRY_INTERVAL_SECS,
+    STARTUP_TIMEOUT_SECS,
+    load_bot_token,
+)
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.handlers import handle_callback, handle_message, handle_my_chat_member
 from babyfeedbot.tg_client import TelegramClient
@@ -19,10 +26,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("babyfeedbot")
 
-_BACKUP_INTERVAL_SECS = 7 * 24 * 3600
 _BACKUP_STAMP_FILE = DATA_DIR / ".last_backup"
-_RETRY_INTERVAL_SECS = 30
-_STARTUP_TIMEOUT_SECS = 10 * 60
 
 
 def _maybe_run_weekly_backup(bot: TelegramClient, db: BabyTrackerDB) -> None:
@@ -36,7 +40,7 @@ def _maybe_run_weekly_backup(bot: TelegramClient, db: BabyTrackerDB) -> None:
             last_ts = float(_BACKUP_STAMP_FILE.read_text(encoding="utf-8").strip())
         except ValueError:
             last_ts = 0.0
-    if now_ts - last_ts < _BACKUP_INTERVAL_SECS:
+    if now_ts - last_ts < BACKUP_INTERVAL_SECS:
         return
 
     db_bytes = db.db_path.read_bytes()
@@ -56,7 +60,7 @@ def main() -> None:
     logger.info("babyfeedmonitorbot (modular OpenWrt stdlib) started.")
 
     commands_registered = False
-    startup_deadline = time.monotonic() + _STARTUP_TIMEOUT_SECS
+    startup_deadline = time.monotonic() + STARTUP_TIMEOUT_SECS
     offset = 0
     while True:
         try:
@@ -103,16 +107,16 @@ def main() -> None:
                     logger.exception("Failed handling update %s: %s", upd.get("update_id"), exc)
         except urllib.error.URLError as exc:
             if not commands_registered and time.monotonic() >= startup_deadline:
-                logger.error("Startup network timeout after 10 minutes: %s", exc)
+                logger.error("Startup network timeout after %ss: %s", STARTUP_TIMEOUT_SECS, exc)
                 raise SystemExit(1) from exc
-            logger.warning("Network error: %s, retrying in %ss", exc, _RETRY_INTERVAL_SECS)
-            time.sleep(_RETRY_INTERVAL_SECS)
+            logger.warning("Network error: %s, retrying in %ss", exc, RETRY_INTERVAL_SECS)
+            time.sleep(RETRY_INTERVAL_SECS)
         except Exception as exc:
             if not commands_registered and time.monotonic() >= startup_deadline:
-                logger.error("Startup failed after 10 minutes: %s", exc)
+                logger.error("Startup failed after %ss: %s", STARTUP_TIMEOUT_SECS, exc)
                 raise SystemExit(1) from exc
-            logger.exception("Unexpected error: %s, retrying in %ss", exc, _RETRY_INTERVAL_SECS)
-            time.sleep(_RETRY_INTERVAL_SECS)
+            logger.exception("Unexpected error: %s, retrying in %ss", exc, RETRY_INTERVAL_SECS)
+            time.sleep(RETRY_INTERVAL_SECS)
 
 
 if __name__ == "__main__":
