@@ -8,14 +8,20 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from babyfeedbot.config import TIMEZONE_NAME
 
-try:
-    LOCAL_TZ: tzinfo = (
-        timezone.utc
-        if TIMEZONE_NAME.upper() in ("UTC", "GMT")
-        else ZoneInfo(TIMEZONE_NAME)
-    )
-except ZoneInfoNotFoundError:
-    LOCAL_TZ = timezone.utc
+def _resolve_local_tz() -> tzinfo:
+    """Resolve timezone: explicit TIMEZONE env -> system/router TZ -> UTC/GMT fallback."""
+    if TIMEZONE_NAME:
+        if TIMEZONE_NAME.upper() in ("UTC", "GMT"):
+            return timezone.utc
+        try:
+            return ZoneInfo(TIMEZONE_NAME)
+        except ZoneInfoNotFoundError:
+            pass
+    sys_tz = datetime.now().astimezone().tzinfo
+    return sys_tz if sys_tz is not None else timezone.utc
+
+
+LOCAL_TZ: tzinfo = _resolve_local_tz()
 
 _RELATIVE_RE = re.compile(
     r"^-\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?$",
