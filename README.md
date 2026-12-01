@@ -6,7 +6,7 @@
 ![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib)-2EA44F)
 ![License](https://img.shields.io/badge/License-MIT-EAB308)
 
-A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **GMT/UTC** (or any configured timezone)—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
+A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **GMT/UTC** (or any configured timezone), with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
 
 ---
 
@@ -18,7 +18,7 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
   - **Time selection:** **🕒 Now** or **⌨️ Manual** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
 - **📊 Today:** Daily totals + **time since last** for each category (e.g. `1h 15m ago`).
 - **↩️ Undo & ⚙️ More:**
-  - **📊 Charts** (`/chart`) — pure-Python PNG feed intake charts (**7, 14, and 30 days**) + 7-day Unicode text chart
+  - **📊 Charts** (`/chart`): pure-Python PNG feed intake charts (**7, 14, and 30 days**) + 7-day Unicode text chart
   - **📈 7-Day Summary** (`/week`)
   - **📤 Export CSV** (sends a `.csv` of all logged events straight to the chat)
   - **💾 Backup DB** (sends `baby_tracker.db` on demand, plus **automatic weekly backup** every 7 days)
@@ -33,7 +33,7 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
 
 ## Visual Preview
 
-Generated **100% locally** by the bot's pure-Python PNG renderer (`babyfeedbot/charts.py`)—shown below with sample data:
+Generated **100% locally** by the bot's pure-Python PNG renderer (`babyfeedbot/charts.py`), shown below with sample data:
 
 ![14-Day Feed Intake Chart](docs/sample_chart_14d.png)
 
@@ -59,8 +59,8 @@ Nov 30 ████████ 760 mL
 • 😴 Sleeps: 3 | ☀️ Wakes: 3
 
 Latest (time since):
-• 🍼 Feed (120 mL) — 1h 45m ago (9:15 PM GMT, Alice)
-• 🧷 Diaper — 50m ago (10:10 PM GMT, Bob)
+• 🍼 Feed (120 mL): 1h 45m ago (9:15 PM GMT, Alice)
+• 🧷 Diaper: 50m ago (10:10 PM GMT, Bob)
 ```
 
 </details>
@@ -69,7 +69,7 @@ Latest (time since):
 
 ## Why Telegram?
 
-- **Inline button floaters & in-place editing:** Caregivers can tap presets (`20–120 mL`, `-5m`..`-1h`) with one thumb at 3 AM without typing—and old menus clean up automatically.
+- **Inline button floaters & in-place editing:** Caregivers can tap presets (`20–120 mL`, `-5m`..`-1h`) with one thumb at 3 AM without typing, and old menus clean up automatically.
 - **Native group chats + outbound-only polling:** Works seamlessly in a shared family group with zero open router ports or public webhooks.
 - **Free & zero-lock-in:** Creating a bot via `@BotFather` takes ~1 minute with no business verification or per-message fees.
 
@@ -255,10 +255,10 @@ All events are stored in `events` for easy querying and future charting (`pandas
 
 ## Engineering Highlights
 
-- **Zero-dependency runtime:** Custom `zlib`/`struct` PNG encoder, `multipart/form-data` uploader, and `sqlite3` persistence using only Python's standard library—no `pip` wheels or external chart APIs.
+- **Zero-dependency runtime:** Custom `zlib`/`struct` PNG encoder, `multipart/form-data` uploader, and `sqlite3` persistence using only Python's standard library (no `pip` wheels or external chart APIs).
 - **Router-first footprint:** Packages into an architecture-independent ~15 KB OpenWrt `.ipk` (`procd` service + `conffiles` preservation) or a ~50 MB multi-arch (`amd64`/`arm64`) Alpine container.
 - **Hardened by design:** Outbound-only HTTPS long-polling (zero open WAN ports), IPv4 DNS pinning, `ALLOWED_CHAT_IDS` allowlist, and parameterized SQLite queries.
-- **Automated CI/CD:** Separate GitHub Actions pipelines for unit tests, tag-driven OpenWrt `.ipk` releases, and multi-arch Docker image publishing—with zero hardcoded version strings.
+- **Automated CI/CD:** Separate GitHub Actions pipelines for unit tests, tag-driven OpenWrt `.ipk` releases, and multi-arch Docker image publishing, with zero hardcoded version strings.
 
 ---
 
@@ -317,7 +317,7 @@ Pull requests, bug reports, and new parent quality-of-life ideas are always welc
 
 ## License
 
-Released under the [MIT License](LICENSE) — free to use, modify, and self-host for your family or community.
+Released under the [MIT License](LICENSE): free to use, modify, and self-host for your family or community.
 
 ---
 
@@ -325,5 +325,5 @@ Released under the [MIT License](LICENSE) — free to use, modify, and self-host
 
 No ads, no subscriptions, no cloud lock-in, and no squinting at a spreadsheet while holding a sleepy baby in one arm. Just one tap, one clean log line, and back to sleep.
 
-If this little router-powered helper saves you and your partner a few groggy arguments over *"Wait, did we feed at 2:15 or 2:45?"*—star the repo, fork it, and make it your own. Happy parenting! 🍼👶✨
+If this little router-powered helper saves you and your partner a few groggy arguments over *"Wait, did we feed at 2:15 or 2:45?"*, star the repo, fork it, and make it your own. Happy parenting! 🍼👶✨
 

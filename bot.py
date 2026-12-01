@@ -95,10 +95,10 @@ def main() -> None:
                 except Exception as exc:
                     logger.exception("Failed handling update %s: %s", upd.get("update_id"), exc)
         except urllib.error.URLError as exc:
-            logger.warning("Network error: %s — retrying in 5s", exc)
+            logger.warning("Network error: %s, retrying in 5s", exc)
             time.sleep(5)
         except Exception as exc:
-            logger.exception("Unexpected error: %s — retrying in 5s", exc)
+            logger.exception("Unexpected error: %s, retrying in 5s", exc)
             time.sleep(5)
 
 

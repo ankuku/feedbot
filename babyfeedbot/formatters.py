@@ -53,7 +53,7 @@ def format_today_text(db: BabyTrackerDB, chat_id: int) -> str:
             ago_str = format_ago(dt, now)
             extra = f" ({format_amount(rec.amount_ml)})" if rec.amount_ml is not None else ""
             lines.append(
-                f"• {EVENT_LABELS[etype]}{extra} — *{ago_str}* ({dt_str}, {md_escape(rec.user_name)})"
+                f"• {EVENT_LABELS[etype]}{extra}: *{ago_str}* ({dt_str}, {md_escape(rec.user_name)})"
             )
     return "\n".join(lines)
 

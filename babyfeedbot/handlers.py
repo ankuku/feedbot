@@ -53,7 +53,7 @@ def _user_display_name(user: Optional[dict[str, Any]]) -> str:
 def _post_fresh_floater(
     bot: TelegramClient,
     chat_id: int,
-    text: str = "👶 *Baby Tracker* — tap an option:",
+    text: str = "👶 *Baby Tracker*: tap an option:",
     reply_markup: Optional[dict[str, Any]] = None,
 ) -> int:
     """Delete previous floater (if any) and post one clean floater at the bottom."""
@@ -119,7 +119,7 @@ def _commit_and_confirm(
 
     bot.send_message(
         chat_id,
-        f"{label}{amt_str} — *{time_str}*{duration_note} (_{md_escape(user_name)}_)",
+        f"{label}{amt_str}: *{time_str}*{duration_note} (_{md_escape(user_name)}_)",
         parse_mode="Markdown",
     )
     _post_fresh_floater(bot, chat_id)
@@ -157,7 +157,7 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
         _post_fresh_floater(
             bot,
             chat_id,
-            "👋 Welcome! *Baby Tracker* is ready — tap an option below:",
+            "👋 Welcome! *Baby Tracker* is ready: tap an option below:",
         )
         return
 
@@ -176,14 +176,14 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
             _post_fresh_floater(bot, chat_id)
         elif cmd == "/feed":
             _post_fresh_floater(
-                bot, chat_id, "🍼 *Feed* — choose amount (mL):", feed_amount_keyboard()
+                bot, chat_id, "🍼 *Feed*: choose amount (mL):", feed_amount_keyboard()
             )
         elif cmd in ("/diaper", "/sleep", "/wake", "/poop"):
             etype = cmd[1:]
             _post_fresh_floater(
                 bot,
                 chat_id,
-                f"{EVENT_LABELS[etype]} — choose time ({tz_label()}):",
+                f"{EVENT_LABELS[etype]}: choose time ({tz_label()}):",
                 time_choice_keyboard(etype),
             )
         elif cmd == "/today":
@@ -191,7 +191,7 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
         elif cmd == "/week":
             _post_fresh_floater(bot, chat_id, format_week_text(db, chat_id), more_keyboard())
         elif cmd == "/chart":
-            _post_fresh_floater(bot, chat_id, "📊 *Feed Charts* — choose range:", charts_keyboard())
+            _post_fresh_floater(bot, chat_id, "📊 *Feed Charts*: choose range:", charts_keyboard())
         elif cmd == "/undo":
             _handle_undo(bot, db, chat_id)
         return
@@ -218,7 +218,7 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
 
         floater_id = pending.floater_msg_id
         _cleanup_pending(bot, chat_id, user_id)
-        prompt_text = f"🍼 *Feed ({format_amount(amount_ml)})* — choose time ({tz_label()}):"
+        prompt_text = f"🍼 *Feed ({format_amount(amount_ml)})*: choose time ({tz_label()}):"
         kb = time_choice_keyboard("feed", amount_ml)
         if floater_id is not None:
             bot.edit_message_text(chat_id, floater_id, prompt_text, parse_mode="Markdown", reply_markup=kb)
@@ -270,7 +270,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
         bot.edit_message_text(
             chat_id,
             message_id,
-            "👶 *Baby Tracker* — tap an option:",
+            "👶 *Baby Tracker*: tap an option:",
             parse_mode="Markdown",
             reply_markup=main_floater_keyboard(),
         )
@@ -282,7 +282,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                "🍼 *Feed* — choose amount (mL):",
+                "🍼 *Feed*: choose amount (mL):",
                 parse_mode="Markdown",
                 reply_markup=feed_amount_keyboard(),
             )
@@ -308,7 +308,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                f"{EVENT_LABELS[action]} — choose time ({tz_label()}):",
+                f"{EVENT_LABELS[action]}: choose time ({tz_label()}):",
                 reply_markup=time_choice_keyboard(action),
             )
         return
@@ -319,7 +319,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                "📊 *Feed Charts* — choose range:",
+                "📊 *Feed Charts*: choose range:",
                 parse_mode="Markdown",
                 reply_markup=charts_keyboard(),
             )
@@ -385,7 +385,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             chat_id,
             fname,
             png_bytes,
-            caption=f"📊 Daily Feed Intake — Last {days_count} Days ({tz_label()})",
+            caption=f"📊 Daily Feed Intake: Last {days_count} Days ({tz_label()})",
         )
         _post_fresh_floater(bot, chat_id)
         return
@@ -428,7 +428,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
         bot.edit_message_text(
             chat_id,
             message_id,
-            f"🍼 *Feed ({format_amount(amount_ml)})* — choose time ({tz_label()}):",
+            f"🍼 *Feed ({format_amount(amount_ml)})*: choose time ({tz_label()}):",
             parse_mode="Markdown",
             reply_markup=time_choice_keyboard("feed", amount_ml),
         )
@@ -470,7 +470,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                f"{EVENT_LABELS[event_type]}{amt_txt} — choose time ({tz_label()}):",
+                f"{EVENT_LABELS[event_type]}{amt_txt}: choose time ({tz_label()}):",
                 reply_markup=time_choice_keyboard(event_type, amount_ml),
             )
         elif mode == "manual":
@@ -478,7 +478,7 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             bot.edit_message_text(
                 chat_id,
                 message_id,
-                f"⌨️ {EVENT_LABELS[event_type]}{amt_txt} — pick offset or type time ({tz_label()}):",
+                f"⌨️ {EVENT_LABELS[event_type]}{amt_txt}: pick offset or type time ({tz_label()}):",
                 reply_markup=manual_time_keyboard(event_type, amount_ml),
             )
         elif mode == "type":
