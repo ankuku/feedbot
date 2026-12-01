@@ -89,15 +89,18 @@ class TelegramClient:
                 return None
             raise
 
-    def send_document(
+    def _post_multipart(
         self,
-        chat_id: int,
+        endpoint: str,
+        field_name: str,
         filename: str,
+        content_type: str,
         file_bytes: bytes,
         *,
+        chat_id: int,
         caption: Optional[str] = None,
     ) -> Any:
-        """Upload a file to Telegram via multipart/form-data (stdlib only)."""
+        """Upload a binary payload to Telegram via multipart/form-data (stdlib only)."""
         boundary = f"----BabyFeedBot{os.urandom(16).hex()}"
         parts: list[bytes] = []
 
@@ -114,15 +117,15 @@ class TelegramClient:
 
         parts.append(
             f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="document"; filename="{filename}"\r\n'
-            f"Content-Type: application/octet-stream\r\n\r\n".encode("utf-8")
+            f'Content-Disposition: form-data; name="{field_name}"; filename="{filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n".encode("utf-8")
         )
         parts.append(file_bytes)
         parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
 
         body = b"".join(parts)
         req = urllib.request.Request(
-            f"{self.base_url}/sendDocument",
+            f"{self.base_url}/{endpoint}",
             data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
             method="POST",
@@ -132,10 +135,48 @@ class TelegramClient:
                 res = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Telegram HTTP {exc.code} on sendDocument: {err_body}") from exc
+            raise RuntimeError(f"Telegram HTTP {exc.code} on {endpoint}: {err_body}") from exc
         if not res.get("ok"):
-            raise RuntimeError(f"Telegram API error on sendDocument: {res}")
+            raise RuntimeError(f"Telegram API error on {endpoint}: {res}")
         return res.get("result")
+
+    def send_document(
+        self,
+        chat_id: int,
+        filename: str,
+        file_bytes: bytes,
+        *,
+        caption: Optional[str] = None,
+    ) -> Any:
+        """Upload a file to Telegram."""
+        return self._post_multipart(
+            "sendDocument",
+            "document",
+            filename,
+            "application/octet-stream",
+            file_bytes,
+            chat_id=chat_id,
+            caption=caption,
+        )
+
+    def send_photo(
+        self,
+        chat_id: int,
+        filename: str,
+        photo_bytes: bytes,
+        *,
+        caption: Optional[str] = None,
+    ) -> Any:
+        """Upload a PNG image to Telegram."""
+        return self._post_multipart(
+            "sendPhoto",
+            "photo",
+            filename,
+            "image/png",
+            photo_bytes,
+            chat_id=chat_id,
+            caption=caption,
+        )
 
     def delete_message_safe(self, chat_id: int, message_id: Optional[int]) -> None:
         """Delete a message, ignoring errors if already deleted or lacking perms."""

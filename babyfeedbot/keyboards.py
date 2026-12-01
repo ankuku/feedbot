@@ -106,19 +106,39 @@ def manual_time_keyboard(
 
 
 def more_keyboard() -> dict[str, Any]:
-    """Secondary menu for weekly summary, exports, backups, and entry deletion."""
+    """Secondary menu for charts, weekly summary, exports, backups, and entry deletion."""
     return {
         "inline_keyboard": [
             [
+                {"text": "📊 Charts", "callback_data": "more:charts"},
                 {"text": "📈 7-Day Summary", "callback_data": "more:week"},
+            ],
+            [
                 {"text": "📤 Export CSV", "callback_data": "more:csv"},
-            ],
-            [
                 {"text": "💾 Backup DB", "callback_data": "more:backup"},
-                {"text": "🗑️ Delete Entry", "callback_data": "more:del_list"},
             ],
             [
+                {"text": "🗑️ Delete Entry", "callback_data": "more:del_list"},
                 {"text": "⬅️ Back", "callback_data": "nav:menu"},
+            ],
+        ]
+    }
+
+
+def charts_keyboard() -> dict[str, Any]:
+    """Chart range selection menu."""
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "📊 7 Days (PNG)", "callback_data": "chart:7"},
+                {"text": "📊 14 Days (PNG)", "callback_data": "chart:14"},
+            ],
+            [
+                {"text": "📊 30 Days (PNG)", "callback_data": "chart:30"},
+                {"text": "📉 7 Days (Text)", "callback_data": "chart:unicode7"},
+            ],
+            [
+                {"text": "⬅️ Back", "callback_data": "act:more"},
                 {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]

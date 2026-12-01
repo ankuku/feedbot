@@ -63,6 +63,7 @@ def main() -> None:
                 {"command": "poop", "description": "Log poop"},
                 {"command": "today", "description": f"Show today's summary ({tz_label()})"},
                 {"command": "week", "description": f"Show 7-day summary ({tz_label()})"},
+                {"command": "chart", "description": "Show feed intake charts (7d/14d/30d)"},
                 {"command": "undo", "description": "Undo the last entry"},
             ]
         },

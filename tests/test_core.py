@@ -7,8 +7,10 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
+from babyfeedbot.charts import render_feed_chart_png, render_unicode_chart
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.keyboards import (
+    charts_keyboard,
     feed_amount_keyboard,
     main_floater_keyboard,
     manual_time_keyboard,
@@ -124,9 +126,26 @@ class TestKeyboards(unittest.TestCase):
             time_choice_keyboard("feed", 80),
             manual_time_keyboard("feed", 80),
             more_keyboard(),
+            charts_keyboard(),
         ):
             for row in kb["inline_keyboard"]:
                 self.assertEqual(len(row), 2)
+
+
+class TestCharts(unittest.TestCase):
+    def test_png_and_unicode_charts(self) -> None:
+        sample = [
+            {"date_label": f"Nov {10 + i:02d}", "feed_total_ml": 500 + i * 35}
+            for i in range(30)
+        ]
+        for n in (7, 14, 30):
+            png = render_feed_chart_png(sample[:n], tz_name="GMT")
+            self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertIn(b"IHDR", png)
+            self.assertTrue(png.endswith(b"IEND\xaeB`\x82"))
+
+        text = render_unicode_chart(sample[:7])
+        self.assertIn("mL", text)
 
 
 if __name__ == "__main__":

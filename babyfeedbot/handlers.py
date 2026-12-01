@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
+from babyfeedbot.charts import render_feed_chart_png, render_unicode_chart
 from babyfeedbot.config import EVENT_LABELS, is_chat_allowed
 from babyfeedbot.db import BabyTrackerDB
 from babyfeedbot.formatters import (
@@ -16,6 +17,7 @@ from babyfeedbot.formatters import (
     md_escape,
 )
 from babyfeedbot.keyboards import (
+    charts_keyboard,
     delete_list_keyboard,
     feed_amount_keyboard,
     main_floater_keyboard,
@@ -188,6 +190,8 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
             _post_fresh_floater(bot, chat_id, format_today_text(db, chat_id))
         elif cmd == "/week":
             _post_fresh_floater(bot, chat_id, format_week_text(db, chat_id), more_keyboard())
+        elif cmd == "/chart":
+            _post_fresh_floater(bot, chat_id, "📊 *Feed Charts* — choose range:", charts_keyboard())
         elif cmd == "/undo":
             _handle_undo(bot, db, chat_id)
         return
@@ -311,7 +315,15 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
 
     if data.startswith("more:"):
         sub = data.split(":", 1)[1]
-        if sub == "week":
+        if sub == "charts":
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "📊 *Feed Charts* — choose range:",
+                parse_mode="Markdown",
+                reply_markup=charts_keyboard(),
+            )
+        elif sub == "week":
             bot.edit_message_text(
                 chat_id,
                 message_id,
@@ -346,6 +358,36 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                     parse_mode="Markdown",
                     reply_markup=delete_list_keyboard(events),
                 )
+        return
+
+    if data.startswith("chart:"):
+        choice = data.split(":", 1)[1]
+        if choice == "unicode7":
+            days_data = db.get_week_summary(chat_id, days=7)
+            text_chart = f"📉 *7-Day Feed Chart ({tz_label()})*\n{render_unicode_chart(days_data)}"
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                text_chart,
+                parse_mode="Markdown",
+                reply_markup=charts_keyboard(),
+            )
+            return
+
+        days_count = int(choice)
+        days_data = db.get_week_summary(chat_id, days=days_count)
+        png_bytes = render_feed_chart_png(days_data, tz_name=tz_label())
+        fname = f"feed_chart_{days_count}d_{now_local().strftime('%Y%m%d')}.png"
+        bot.delete_message_safe(chat_id, message_id)
+        if LAST_FLOATER_MSG_ID.get(chat_id) == message_id:
+            LAST_FLOATER_MSG_ID.pop(chat_id, None)
+        bot.send_photo(
+            chat_id,
+            fname,
+            png_bytes,
+            caption=f"📊 Daily Feed Intake — Last {days_count} Days ({tz_label()})",
+        )
+        _post_fresh_floater(bot, chat_id)
         return
 
     if data.startswith("del:"):
