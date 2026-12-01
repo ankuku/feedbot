@@ -17,12 +17,13 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
   - **Time selection:** **🕒 Now** or **⌨️ Manual** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
 - **📊 Today:** Daily totals + **time since last** for each category (e.g. `1h 15m ago`).
 - **↩️ Undo & ⚙️ More:**
+  - **📊 Charts** (`/chart`) — pure-Python PNG feed intake charts (**7, 14, and 30 days**) + 7-day Unicode text chart
   - **📈 7-Day Summary** (`/week`)
   - **📤 Export CSV** (sends a `.csv` of all logged events straight to the chat)
   - **💾 Backup DB** (sends `baby_tracker.db` on demand, plus **automatic weekly backup** every 7 days)
   - **🗑️ Delete Entry** (tap any of the last 8 entries to remove a specific mistake)
 - **Clutter-free chat:** Edits menus in place, deletes temporary prompts/inputs, and keeps **1 summary line per entry + 1 floater** at the bottom.
-- **Zero external dependencies:** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`), defaulting to universal **GMT/UTC** (configurable via `TIMEZONE` in `.env`).
+- **Zero external dependencies:** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`, `zlib`), auto-detecting the system/router timezone (falling back to **GMT/UTC**, or configurable via `TIMEZONE` in `.env`).
 
 ---
 
@@ -60,9 +61,10 @@ TELEGRAM_BOT_TOKEN=123456789:REPLACE_WITH_YOUR_BOTFATHER_TOKEN
 # Leave blank initially, send /chatid in your group, then paste the ID here and restart.
 ALLOWED_CHAT_IDS=
 
-# Optional: Display & daily-summary timezone (defaults to UTC/GMT).
+# Optional: Display & daily-summary timezone.
+# Leave blank to auto-detect the system/router timezone (falls back to GMT/UTC if unavailable).
 # Examples: UTC, America/New_York, Europe/London, Asia/Kolkata
-TIMEZONE=UTC
+TIMEZONE=
 ```
 
 ### Getting your `ALLOWED_CHAT_IDS`
@@ -143,6 +145,7 @@ python3 bot.py
 | `/poop` | Log poop |
 | `/today` | Show today's summary + time since last |
 | `/week` | Show 7-day summary |
+| `/chart` | Show feed intake charts (7d/14d/30d PNG or 7d text) |
 | `/undo` | Remove the most recent entry |
 | `/chatid` | Print the current group's `chat_id` |
 
@@ -173,13 +176,14 @@ All events are stored in `events` for easy querying and future charting (`pandas
 ├── bot.py                     # Entrypoint, polling loop, weekly auto-backup
 ├── babyfeedbot/               # Zero-dependency bot package
 │   ├── __init__.py
+│   ├── charts.py              # Pure-Python PNG (7d/14d/30d) & Unicode chart generator
 │   ├── config.py              # .env loader & ALLOWED_CHAT_IDS allowlist
 │   ├── db.py                  # SQLite schema, summaries, CSV export, delete-by-ID
 │   ├── formatters.py          # Today/week summaries & Markdown escaping
 │   ├── handlers.py            # Message, callback, and group-join handlers
 │   ├── keyboards.py           # Inline floater keyboards
 │   ├── tg_client.py           # Stdlib Telegram Bot API client (IPv4-pinned)
-│   └── time_utils.py          # Timezone (GMT/UTC default) + manual time parser
+│   └── time_utils.py          # System/configured TZ (GMT fallback) + manual parser
 ├── deploy/openwrt/            # OpenWrt procd init, installer, & .ipk builder
 │   ├── babyfeedbot.init
 │   ├── build_ipk.sh
