@@ -119,7 +119,7 @@ def _commit_and_confirm(
 
     bot.send_message(
         chat_id,
-        f"✅ {label}{amt_str} — *{time_str}*{duration_note} (_{md_escape(user_name)}_)",
+        f"{label}{amt_str} — *{time_str}*{duration_note} (_{md_escape(user_name)}_)",
         parse_mode="Markdown",
     )
     _post_fresh_floater(bot, chat_id)
