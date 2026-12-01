@@ -16,7 +16,7 @@ A lightweight, **self-hosted baby tracker** and **Telegram baby feeding log** fo
 
 - **Group-first inline menus ("floaters"):**
   - **🍼 Feed:** Choose **Formula** (`20–120 mL` presets or custom) or **Breast milk** (**Amount in mL** or **Duration in min**: `5–30 min` presets or custom).
-  - **🧷 Diaper** (with optional **Weight in grams**), **😴 Sleep**, **☀️ Wake up** (calculates sleep duration), **💩 Poop**, and **💊 Meds** (Vitamin D / medicine).
+  - **🧷 Diaper** (with optional **Weight in grams**), **😴 Sleep**, **☀️ Wake up** (calculates sleep duration), **💩 Poop**, and **💊 Meds** (**Vitamin D**, **Acetaminophen**, **Simethicone**, **Ibuprofen**, **Gripe Water**, or **Other**).
   - **Time selection:** **🕒 Now** or **⌨️ Other** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
   - **Optional details:** Add a **💬 Comment** after any entry (or tap **⏭️ Skip** in 1 tap).
 - **📊 Today:** Daily totals (including **total sleep duration** and nursing minutes) + **time since last** for each category (e.g. `1h 15m ago`).
@@ -30,7 +30,7 @@ A lightweight, **self-hosted baby tracker** and **Telegram baby feeding log** fo
 - **Zero external dependencies:** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`, `zlib`), auto-detecting the system/router timezone (falling back to **GMT/UTC**, or configurable via `TIMEZONE` in `.env`).
 
 > [!NOTE]
-> Designed for **3 AM readability**: one-thumb inline buttons, zero clutter in the chat, and calm dark-mode PNG charts.
+> Designed for **3 AM readability** and **standardized tracking**: almost every action is **simple taps with presets** so caregivers spend less time typing and produce clean, consistent data for charts and pediatric visits. See [CHANGELOG.md](CHANGELOG.md) for what's new in `v0.3.0`.
 
 ---
 
@@ -254,6 +254,8 @@ All events are stored in `events` for easy querying and future charting (`pandas
 | `amount_ml` | `REAL` | Feed volume in mL (`NULL` for non-volume events) |
 | `duration_min` | `REAL` | Nursing duration in minutes (`NULL` if not timed) |
 | `weight_g` | `REAL` | Optional diaper weight in grams |
+| `med_name` | `TEXT` | Medicine or supplement name (`NULL` for non-meds) |
+| `med_dose` | `TEXT` | Standardized or custom dose (`NULL` if skipped/non-meds) |
 | `comment` | `TEXT` | Optional caregiver note |
 | `event_time_utc` | `TEXT` | ISO-8601 UTC timestamp |
 | `event_time_est` | `TEXT` | ISO-8601 configured-timezone timestamp |

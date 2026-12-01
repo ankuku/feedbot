@@ -25,6 +25,8 @@ from babyfeedbot.keyboards import (
     feed_duration_keyboard,
     feed_source_keyboard,
     main_floater_keyboard,
+    med_choice_keyboard,
+    med_dose_keyboard,
     more_keyboard,
     optional_step_keyboard,
     other_time_keyboard,
@@ -124,7 +126,9 @@ class TestDatabase(unittest.TestCase):
                 user_name="Alice",
                 event_type="meds",
                 event_time=t3,
-                comment="Vitamin D",
+                med_name="Vitamin D",
+                med_dose="1 drop (400 IU)",
+                comment="morning drop",
             )
 
             summary = db.get_today_summary(chat_id, reference=t3)
@@ -137,8 +141,9 @@ class TestDatabase(unittest.TestCase):
             self.assertEqual(summary["sleep_total_seconds"], 5400.0)
 
             csv_text = db.export_csv_bytes(chat_id).decode("utf-8")
-            self.assertIn("formula,80.0,,,finished bottle", csv_text)
-            self.assertIn("diaper,,,,45.0,", csv_text)
+            self.assertIn("formula,80.0,,,,,finished bottle", csv_text)
+            self.assertIn("diaper,,,,45.0,,,,", csv_text)
+            self.assertIn("meds,,,,,Vitamin D,1 drop (400 IU),morning drop", csv_text)
 
             deleted = db.delete_event_by_id(chat_id, r_feed.id)
             self.assertIsNotNone(deleted)
@@ -198,6 +203,9 @@ class TestKeyboards(unittest.TestCase):
             breast_milk_mode_keyboard(),
             feed_amount_keyboard(),
             feed_duration_keyboard(),
+            med_choice_keyboard(),
+            med_dose_keyboard("Vitamin D"),
+            med_dose_keyboard("Acetaminophen"),
             time_choice_keyboard(),
             other_time_keyboard(),
             optional_step_keyboard(include_weight=True),

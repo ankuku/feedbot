@@ -8,6 +8,21 @@ from pathlib import Path
 
 FEED_PRESETS_ML = [20, 40, 60, 80, 100, 120]
 FEED_DURATION_PRESETS_MIN = [5, 10, 15, 20, 30]
+MED_PRESETS = [
+    ("Vitamin D", "☀️ Vitamin D"),
+    ("Acetaminophen", "🌡️ Acetaminophen"),
+    ("Simethicone", "💨 Simethicone"),
+    ("Ibuprofen", "🩺 Ibuprofen"),
+    ("Gripe Water", "🌿 Gripe Water"),
+]
+MED_DOSE_PRESETS: dict[str, list[str]] = {
+    "Vitamin D": ["1 drop (400 IU)", "2 drops (800 IU)"],
+    "Simethicone": ["0.3 mL (1 dose)", "0.6 mL (2 doses)"],
+    "Acetaminophen": ["1.25 mL", "2.5 mL", "3.75 mL", "5 mL"],
+    "Ibuprofen": ["1.25 mL", "2.5 mL"],
+    "Gripe Water": ["2.5 mL", "5 mL"],
+    "default": ["1 dose", "2 doses"],
+}
 
 EVENT_LABELS = {
     "feed": "🍼 Feed",

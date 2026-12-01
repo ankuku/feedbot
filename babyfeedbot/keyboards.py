@@ -5,7 +5,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from babyfeedbot.config import EVENT_LABELS, FEED_DURATION_PRESETS_MIN, FEED_PRESETS_ML
+from babyfeedbot.config import (
+    EVENT_LABELS,
+    FEED_DURATION_PRESETS_MIN,
+    FEED_PRESETS_ML,
+    MED_DOSE_PRESETS,
+    MED_PRESETS,
+)
 from babyfeedbot.db import EventRecord
 from babyfeedbot.time_utils import format_local
 
@@ -102,6 +108,56 @@ def feed_duration_keyboard() -> dict[str, Any]:
             {"text": "❌ Cancel", "callback_data": "nav:cancel"},
         ],
     ]
+    return {"inline_keyboard": rows}
+
+
+def med_choice_keyboard() -> dict[str, Any]:
+    """Choose a common infant med/supplement or enter a custom one."""
+    return {
+        "inline_keyboard": [
+            [
+                {"text": MED_PRESETS[0][1], "callback_data": f"med_pick:{MED_PRESETS[0][0]}"},
+                {"text": MED_PRESETS[1][1], "callback_data": f"med_pick:{MED_PRESETS[1][0]}"},
+            ],
+            [
+                {"text": MED_PRESETS[2][1], "callback_data": f"med_pick:{MED_PRESETS[2][0]}"},
+                {"text": MED_PRESETS[3][1], "callback_data": f"med_pick:{MED_PRESETS[3][0]}"},
+            ],
+            [
+                {"text": MED_PRESETS[4][1], "callback_data": f"med_pick:{MED_PRESETS[4][0]}"},
+                {"text": "✏️ Other", "callback_data": "med_pick:other"},
+            ],
+            [
+                {"text": "⬅️ Back", "callback_data": "nav:menu"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
+            ],
+        ]
+    }
+
+
+def med_dose_keyboard(med_name: str) -> dict[str, Any]:
+    """Choose a standard dose for the selected med, Other dose, or Skip."""
+    presets = MED_DOSE_PRESETS.get(med_name, MED_DOSE_PRESETS["default"])
+    rows = []
+    for i in range(0, len(presets), 2):
+        row = [{"text": presets[i], "callback_data": f"med_dose:{presets[i]}"}]
+        if i + 1 < len(presets):
+            row.append(
+                {"text": presets[i + 1], "callback_data": f"med_dose:{presets[i + 1]}"}
+            )
+        rows.append(row)
+    rows.append(
+        [
+            {"text": "✏️ Other dose", "callback_data": "med_dose:other"},
+            {"text": "⏭️ Skip", "callback_data": "med_dose:skip"},
+        ]
+    )
+    rows.append(
+        [
+            {"text": "⬅️ Back", "callback_data": "act:meds"},
+            {"text": "❌ Cancel", "callback_data": "nav:cancel"},
+        ]
+    )
     return {"inline_keyboard": rows}
 
 
@@ -245,6 +301,9 @@ def delete_list_keyboard(events: list[EventRecord]) -> dict[str, Any]:
             detail = f" {int(rec.duration_min) if float(rec.duration_min).is_integer() else rec.duration_min:g}m"
         elif rec.weight_g is not None:
             detail = f" {int(rec.weight_g) if float(rec.weight_g).is_integer() else rec.weight_g:g}g"
+        elif rec.med_name:
+            dose_part = f" {rec.med_dose}" if rec.med_dose else ""
+            detail = f" ({rec.med_name}{dose_part})"
         label = EVENT_LABELS.get(rec.event_type, rec.event_type)
         btn_text = f"❌ {label}{detail} · {dt_str} ({rec.user_name})"
         rows.append([{"text": btn_text, "callback_data": f"del:{rec.id}"}])

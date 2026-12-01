@@ -27,6 +27,8 @@ CREATE TABLE {table_name} (
     feed_source TEXT,
     duration_min REAL,
     weight_g REAL,
+    med_name TEXT,
+    med_dose TEXT,
     comment TEXT,
     event_time_utc TEXT NOT NULL,
     event_time_est TEXT NOT NULL,
@@ -50,6 +52,8 @@ class EventRecord:
     feed_source: Optional[str] = None
     duration_min: Optional[float] = None
     weight_g: Optional[float] = None
+    med_name: Optional[str] = None
+    med_dose: Optional[str] = None
     comment: Optional[str] = None
 
 
@@ -91,6 +95,8 @@ class BabyTrackerDB:
                     "feed_source" if "feed_source" in cols else "NULL",
                     "duration_min" if "duration_min" in cols else "NULL",
                     "weight_g" if "weight_g" in cols else "NULL",
+                    "med_name" if "med_name" in cols else "NULL",
+                    "med_dose" if "med_dose" in cols else "NULL",
                     "comment" if "comment" in cols else "NULL",
                     "event_time_utc",
                     "event_time_est",
@@ -100,7 +106,7 @@ class BabyTrackerDB:
                     f"""
                     INSERT INTO events_v3 (
                         id, chat_id, user_id, user_name, event_type, amount_ml,
-                        feed_source, duration_min, weight_g, comment,
+                        feed_source, duration_min, weight_g, med_name, med_dose, comment,
                         event_time_utc, event_time_est, created_at_utc
                     )
                     SELECT {', '.join(select_exprs)} FROM events
@@ -108,6 +114,15 @@ class BabyTrackerDB:
                 )
                 conn.execute("DROP TABLE events")
                 conn.execute("ALTER TABLE events_v3 RENAME TO events")
+            else:
+                cols = {
+                    r["name"]
+                    for r in conn.execute("PRAGMA table_info(events)").fetchall()
+                }
+                if "med_name" not in cols:
+                    conn.execute("ALTER TABLE events ADD COLUMN med_name TEXT")
+                if "med_dose" not in cols:
+                    conn.execute("ALTER TABLE events ADD COLUMN med_dose TEXT")
 
             conn.execute(
                 """
@@ -128,6 +143,8 @@ class BabyTrackerDB:
         feed_source: Optional[str] = None,
         duration_min: Optional[float] = None,
         weight_g: Optional[float] = None,
+        med_name: Optional[str] = None,
+        med_dose: Optional[str] = None,
         comment: Optional[str] = None,
     ) -> EventRecord:
         """Insert a new event and return the stored record."""
@@ -140,10 +157,10 @@ class BabyTrackerDB:
                 """
                 INSERT INTO events (
                     chat_id, user_id, user_name, event_type, amount_ml,
-                    feed_source, duration_min, weight_g, comment,
+                    feed_source, duration_min, weight_g, med_name, med_dose, comment,
                     event_time_utc, event_time_est, created_at_utc
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     chat_id,
@@ -154,6 +171,8 @@ class BabyTrackerDB:
                     feed_source,
                     duration_min,
                     weight_g,
+                    med_name,
+                    med_dose,
                     comment,
                     utc_iso,
                     local_iso,
@@ -174,6 +193,8 @@ class BabyTrackerDB:
             feed_source=feed_source,
             duration_min=duration_min,
             weight_g=weight_g,
+            med_name=med_name,
+            med_dose=med_dose,
             comment=comment,
         )
 
@@ -231,6 +252,8 @@ class BabyTrackerDB:
             feed_source=row["feed_source"],
             duration_min=row["duration_min"],
             weight_g=row["weight_g"],
+            med_name=row["med_name"],
+            med_dose=row["med_dose"],
             comment=row["comment"],
         )
 
@@ -457,7 +480,7 @@ class BabyTrackerDB:
                 """
                 SELECT id, event_time_est, event_time_utc, event_type,
                        feed_source, amount_ml, duration_min, weight_g,
-                       comment, user_name
+                       med_name, med_dose, comment, user_name
                 FROM events
                 WHERE chat_id = ?
                 ORDER BY event_time_utc ASC, id ASC
@@ -477,6 +500,8 @@ class BabyTrackerDB:
                 "amount_ml",
                 "duration_min",
                 "weight_g",
+                "med_name",
+                "med_dose",
                 "comment",
                 "logged_by",
             ]
@@ -492,6 +517,8 @@ class BabyTrackerDB:
                     r["amount_ml"] if r["amount_ml"] is not None else "",
                     r["duration_min"] if r["duration_min"] is not None else "",
                     r["weight_g"] if r["weight_g"] is not None else "",
+                    r["med_name"] or "",
+                    r["med_dose"] or "",
                     r["comment"] or "",
                     r["user_name"],
                 ]

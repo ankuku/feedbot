@@ -30,6 +30,8 @@ from babyfeedbot.keyboards import (
     feed_duration_keyboard,
     feed_source_keyboard,
     main_floater_keyboard,
+    med_choice_keyboard,
+    med_dose_keyboard,
     more_keyboard,
     optional_step_keyboard,
     other_time_keyboard,
@@ -49,6 +51,8 @@ class DraftEvent:
     duration_min: Optional[float] = None
     event_time: Optional[datetime] = None
     weight_g: Optional[float] = None
+    med_name: Optional[str] = None
+    med_dose: Optional[str] = None
     comment: Optional[str] = None
     awaiting_step: Optional[str] = None
     floater_msg_id: Optional[int] = None
@@ -105,6 +109,8 @@ def _draft_header(draft: DraftEvent) -> str:
         amount_ml=draft.amount_ml,
         duration_min=draft.duration_min,
         weight_g=draft.weight_g,
+        med_name=draft.med_name,
+        med_dose=draft.med_dose,
     )
 
 
@@ -115,6 +121,8 @@ def _time_back_cb(draft: DraftEvent) -> str:
         if draft.feed_source == "breast_milk":
             return "bm_mode:amount"
         return "feed_src:formula"
+    if draft.event_type == "meds":
+        return "act:meds"
     return "nav:menu"
 
 
@@ -172,6 +180,8 @@ def _commit_draft(
         feed_source=draft.feed_source,
         duration_min=draft.duration_min,
         weight_g=draft.weight_g,
+        med_name=draft.med_name,
+        med_dose=draft.med_dose,
         comment=draft.comment,
     )
 
@@ -243,7 +253,12 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
                 bot, chat_id, "🍼 *Feed*: choose type:", feed_source_keyboard()
             )
             DRAFTS[(chat_id, user_id)] = DraftEvent(event_type="feed", floater_msg_id=fid)
-        elif cmd in ("/diaper", "/sleep", "/wake", "/poop", "/meds"):
+        elif cmd == "/meds":
+            fid = _post_fresh_floater(
+                bot, chat_id, "💊 *Meds*: choose medicine or supplement:", med_choice_keyboard()
+            )
+            DRAFTS[(chat_id, user_id)] = DraftEvent(event_type="meds", floater_msg_id=fid)
+        elif cmd in ("/diaper", "/sleep", "/wake", "/poop"):
             etype = cmd[1:]
             fid = _post_fresh_floater(
                 bot,
@@ -315,6 +330,47 @@ def handle_message(bot: TelegramClient, db: BabyTrackerDB, msg: dict[str, Any]) 
 
         draft.duration_min = mins
         draft.amount_ml = None
+        draft.awaiting_step = None
+        _cleanup_temps(bot, chat_id, draft)
+        prompt_text = f"{_draft_header(draft)}: choose time ({tz_label()}):"
+        kb = time_choice_keyboard(_time_back_cb(draft))
+        if draft.floater_msg_id is not None:
+            bot.edit_message_text(
+                chat_id, draft.floater_msg_id, prompt_text, parse_mode="Markdown", reply_markup=kb
+            )
+        else:
+            draft.floater_msg_id = _post_fresh_floater(bot, chat_id, prompt_text, kb)
+        return
+
+    if step == "awaiting_med_name":
+        med_name = text[:80].strip()
+        if not med_name:
+            warn = bot.send_message(chat_id, "⚠️ Please enter a medicine/supplement name:")
+            draft.temp_msg_ids.append(warn["message_id"])
+            return
+
+        draft.med_name = med_name
+        draft.med_dose = None
+        draft.awaiting_step = None
+        _cleanup_temps(bot, chat_id, draft)
+        prompt_text = f"💊 *{md_escape(med_name)}*: choose dose:"
+        kb = med_dose_keyboard(med_name)
+        if draft.floater_msg_id is not None:
+            bot.edit_message_text(
+                chat_id, draft.floater_msg_id, prompt_text, parse_mode="Markdown", reply_markup=kb
+            )
+        else:
+            draft.floater_msg_id = _post_fresh_floater(bot, chat_id, prompt_text, kb)
+        return
+
+    if step == "awaiting_med_dose":
+        med_dose = text[:40].strip()
+        if not med_dose:
+            warn = bot.send_message(chat_id, "⚠️ Please enter a dose (e.g. `1.25 mL`):", parse_mode="Markdown")
+            draft.temp_msg_ids.append(warn["message_id"])
+            return
+
+        draft.med_dose = med_dose
         draft.awaiting_step = None
         _cleanup_temps(bot, chat_id, draft)
         prompt_text = f"{_draft_header(draft)}: choose time ({tz_label()}):"
@@ -430,7 +486,16 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 parse_mode="Markdown",
                 reply_markup=more_keyboard(),
             )
-        elif action in ("diaper", "sleep", "wake", "poop", "meds"):
+        elif action == "meds":
+            DRAFTS[(chat_id, user_id)] = DraftEvent(event_type="meds", floater_msg_id=message_id)
+            bot.edit_message_text(
+                chat_id,
+                message_id,
+                "💊 *Meds*: choose medicine or supplement:",
+                parse_mode="Markdown",
+                reply_markup=med_choice_keyboard(),
+            )
+        elif action in ("diaper", "sleep", "wake", "poop"):
             DRAFTS[(chat_id, user_id)] = DraftEvent(event_type=action, floater_msg_id=message_id)
             bot.edit_message_text(
                 chat_id,
@@ -438,6 +503,63 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
                 f"{EVENT_LABELS[action]}: choose time ({tz_label()}):",
                 reply_markup=time_choice_keyboard("nav:menu"),
             )
+        return
+
+    if data.startswith("med_pick:"):
+        choice = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id)) or DraftEvent(event_type="meds")
+        draft.event_type = "meds"
+        draft.floater_msg_id = message_id
+        DRAFTS[(chat_id, user_id)] = draft
+
+        if choice == "other":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                f"✏️ {md_escape(user_name)}, enter the medicine/supplement name:",
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_med_name"
+            draft.temp_msg_ids.append(prompt["message_id"])
+            return
+
+        draft.med_name = choice
+        draft.med_dose = None
+        bot.edit_message_text(
+            chat_id,
+            message_id,
+            f"💊 *{md_escape(choice)}*: choose dose:",
+            parse_mode="Markdown",
+            reply_markup=med_dose_keyboard(choice),
+        )
+        return
+
+    if data.startswith("med_dose:"):
+        choice = data.split(":", 1)[1]
+        draft = DRAFTS.get((chat_id, user_id)) or DraftEvent(event_type="meds")
+        draft.event_type = "meds"
+        draft.floater_msg_id = message_id
+        DRAFTS[(chat_id, user_id)] = draft
+
+        if choice == "other":
+            _cleanup_temps(bot, chat_id, draft)
+            prompt = bot.send_message(
+                chat_id,
+                f"✏️ {md_escape(user_name)}, enter the dose (e.g. `1.25 mL` or `1 drop`):",
+                parse_mode="Markdown",
+            )
+            draft.awaiting_step = "awaiting_med_dose"
+            draft.temp_msg_ids.append(prompt["message_id"])
+            return
+
+        draft.med_dose = None if choice == "skip" else choice
+        bot.edit_message_text(
+            chat_id,
+            message_id,
+            f"{_draft_header(draft)}: choose time ({tz_label()}):",
+            parse_mode="Markdown",
+            reply_markup=time_choice_keyboard(_time_back_cb(draft)),
+        )
         return
 
     if data.startswith("feed_src:"):

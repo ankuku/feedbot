@@ -45,8 +45,10 @@ def format_event_label(
     amount_ml: float | None = None,
     duration_min: float | None = None,
     weight_g: float | None = None,
+    med_name: str | None = None,
+    med_dose: str | None = None,
 ) -> str:
-    """Format a concise event label with source/amount/duration/weight."""
+    """Format a concise event label with source/amount/duration/weight/med."""
     if event_type == "feed":
         if feed_source == "breast_milk":
             base = "🤱 Breast milk"
@@ -58,6 +60,10 @@ def format_event_label(
         base = EVENT_LABELS.get(event_type, event_type)
 
     parts = [base]
+    if med_name:
+        parts.append(f"*{md_escape(med_name)}*")
+    if med_dose:
+        parts.append(f"({md_escape(med_dose)})")
     if amount_ml is not None:
         parts.append(f"*{format_amount(amount_ml)}*")
     elif duration_min is not None:
@@ -74,6 +80,8 @@ def format_record_detail(rec: EventRecord) -> str:
         amount_ml=rec.amount_ml,
         duration_min=rec.duration_min,
         weight_g=rec.weight_g,
+        med_name=rec.med_name,
+        med_dose=rec.med_dose,
     )
 
 
