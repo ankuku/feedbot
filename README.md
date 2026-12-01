@@ -89,15 +89,15 @@ TIMEZONE=
 
 ## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi 4)
 
-### Option 1: Install via `.ipk` package (`v0.2.0`)
-Build `dist/babyfeedbot_0.2.0_all.ipk` locally (or download it from GitHub Releases):
+### Option 1: Install via `.ipk` package
+Build the `.ipk` locally (auto-detects version from the latest Git tag, or download it from GitHub Releases):
 ```bash
-sh deploy/openwrt/build_ipk.sh 0.2.0
+sh deploy/openwrt/build_ipk.sh
 ```
 Copy and install on your OpenWrt router (`opkg` automatically installs the Python stdlib dependencies):
 ```sh
 opkg update
-opkg install /tmp/babyfeedbot_0.2.0_all.ipk
+opkg install /tmp/babyfeedbot_*_all.ipk
 vi /root/babyfeedbot/.env   # Add TELEGRAM_BOT_TOKEN (and optional ALLOWED_CHAT_IDS / TIMEZONE)
 /etc/init.d/babyfeedbot start
 ```

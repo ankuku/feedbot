@@ -3,8 +3,15 @@
 set -e
 
 PKG_NAME="babyfeedbot"
-PKG_VERSION="${1:-0.2.0}"
 PKG_ARCH="all"
+
+if [ -n "${1:-}" ]; then
+    PKG_VERSION="$1"
+elif command -v git >/dev/null 2>&1 && git describe --tags --abbrev=0 >/dev/null 2>&1; then
+    PKG_VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
+else
+    PKG_VERSION="0.2.0"
+fi
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)"
