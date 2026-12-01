@@ -50,7 +50,7 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
 
 ## 2. Configure Environment Variables (`.env`)
 
-Copy `openwrt_bundle/.env.example` to `.env` inside your deployment directory:
+Copy `.env.example` to `.env` in the project root:
 
 ```ini
 # Required: Token from @BotFather
@@ -73,11 +73,12 @@ ALLOWED_CHAT_IDS=
 
 ## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi 4)
 
-The `openwrt_bundle/` directory is built specifically for OpenWrt (`procd` + `opkg` Python 3 stdlib, no `pip` needed).
+The `deploy/openwrt/` directory provides `procd` + `opkg` Python 3 stdlib scripts (no `pip` needed).
 
-1. **Copy the bundle to your OpenWrt router** (replace `<ROUTER_IP>` with e.g. `192.168.1.1`):
+1. **Copy the app to your OpenWrt router** (replace `<ROUTER_IP>` with e.g. `192.168.1.1`):
    ```bash
-   scp -r openwrt_bundle root@<ROUTER_IP>:/root/babyfeedbot
+   ssh root@<ROUTER_IP> "mkdir -p /root/babyfeedbot"
+   scp -r bot.py babyfeedbot deploy .env.example root@<ROUTER_IP>:/root/babyfeedbot/
    ```
    *(If Dropbear SSH complains about sftp, use `scp -O -r ...`.)*
 
@@ -89,7 +90,7 @@ The `openwrt_bundle/` directory is built specifically for OpenWrt (`procd` + `op
 
 3. **Run the OpenWrt installer:**
    ```bash
-   ssh root@<ROUTER_IP> "sh /root/babyfeedbot/install_on_openwrt.sh"
+   ssh root@<ROUTER_IP> "sh /root/babyfeedbot/deploy/openwrt/install_on_openwrt.sh"
    ```
    This installs `python3-light`, `python3-sqlite3`, `python3-openssl`, `python3-urllib`, `python3-email`, `python3-logging`, and `python3-codecs`, installs `/etc/init.d/babyfeedbot`, enables auto-start on boot, and starts the service.
 
@@ -102,16 +103,13 @@ The `openwrt_bundle/` directory is built specifically for OpenWrt (`procd` + `op
 
 ## 3B. Hosting on Linux / macOS / Raspberry Pi OS
 
-You can run the exact same zero-dependency bundle with any Python 3.11+ installation:
+You can run the exact same zero-dependency bot with any Python 3.11+ installation:
 
 ```bash
-cd openwrt_bundle
 cp .env.example .env
 # Edit .env and add your TELEGRAM_BOT_TOKEN
 python3 bot.py
 ```
-
-*(Alternatively, the root `bot.py` uses `python-telegram-bot` + `python-dotenv` if you prefer that library.)*
 
 ---
 
@@ -154,20 +152,24 @@ All events are stored in `events` for easy querying and future charting (`pandas
 
 ```text
 .
-├── openwrt_bundle/          # Zero-dependency production bot (OpenWrt / Linux / macOS)
-│   ├── bot.py               # Entrypoint, polling loop, weekly auto-backup
-│   ├── config.py            # .env loader & ALLOWED_CHAT_IDS allowlist
-│   ├── db.py                # SQLite schema, summaries, CSV export, delete-by-ID
-│   ├── formatters.py        # Today/week summaries & Markdown escaping
-│   ├── handlers.py          # Message, callback, and group-join handlers
-│   ├── keyboards.py         # Inline floater keyboards
-│   ├── tg_client.py         # Stdlib Telegram Bot API client (IPv4-pinned)
-│   ├── time_utils.py        # EST/EDT timezone + manual time parser
-│   ├── babyfeedbot.init     # OpenWrt procd init script
-│   ├── install_on_openwrt.sh
-│   └── .env.example
-├── tests/test_core.py       # Unit tests
-├── bot.py / db.py / time_utils.py  # python-telegram-bot variant
+├── bot.py                     # Entrypoint, polling loop, weekly auto-backup
+├── babyfeedbot/               # Zero-dependency bot package
+│   ├── __init__.py
+│   ├── config.py              # .env loader & ALLOWED_CHAT_IDS allowlist
+│   ├── db.py                  # SQLite schema, summaries, CSV export, delete-by-ID
+│   ├── formatters.py          # Today/week summaries & Markdown escaping
+│   ├── handlers.py            # Message, callback, and group-join handlers
+│   ├── keyboards.py           # Inline floater keyboards
+│   ├── tg_client.py           # Stdlib Telegram Bot API client (IPv4-pinned)
+│   └── time_utils.py          # EST/EDT timezone + manual time parser
+├── deploy/openwrt/            # OpenWrt procd init & installer
+│   ├── babyfeedbot.init
+│   └── install_on_openwrt.sh
+├── tests/
+│   └── test_core.py           # Unit tests
+├── .env.example
+├── .gitignore
+├── LICENSE
 └── README.md
 ```
 

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from config import EVENT_LABELS
-from db import BabyTrackerDB
-from time_utils import format_ago, format_est, now_est
+from babyfeedbot.config import EVENT_LABELS
+from babyfeedbot.db import BabyTrackerDB
+from babyfeedbot.time_utils import format_ago, format_est, now_est
 
 
 def md_escape(text: str) -> str:

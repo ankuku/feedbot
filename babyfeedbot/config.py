@@ -17,7 +17,7 @@ EVENT_LABELS = {
 }
 
 _RAW_TOKEN_RE = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")
-_ENV_PATH = Path(__file__).parent / ".env"
+_ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 
 
 def _read_env_value(key: str) -> str:

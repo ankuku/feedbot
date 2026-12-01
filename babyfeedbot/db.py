@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from time_utils import EST_TZ, now_est, to_est_iso, to_utc_iso
+from babyfeedbot.time_utils import EST_TZ, now_est, to_est_iso, to_utc_iso
 
-DEFAULT_DB_PATH = Path(__file__).parent / "baby_tracker.db"
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "baby_tracker.db"
 
 
 @dataclass(frozen=True)
@@ -246,3 +248,130 @@ class BabyTrackerDB:
             "wake_count": wake_count,
             "latest": latest_by_type,
         }
+
+    @staticmethod
+    def _row_to_record(row: sqlite3.Row) -> EventRecord:
+        return EventRecord(
+            id=row["id"],
+            chat_id=row["chat_id"],
+            user_id=row["user_id"],
+            user_name=row["user_name"],
+            event_type=row["event_type"],
+            amount_ml=row["amount_ml"],
+            event_time_utc=row["event_time_utc"],
+            event_time_est=row["event_time_est"],
+        )
+
+    def get_recent_events(self, chat_id: int, limit: int = 8) -> list[EventRecord]:
+        """Return the most recent events in a chat, newest first."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM events
+                WHERE chat_id = ?
+                ORDER BY event_time_utc DESC, id DESC
+                LIMIT ?
+                """,
+                (chat_id, limit),
+            ).fetchall()
+        return [self._row_to_record(r) for r in rows]
+
+    def delete_event_by_id(self, chat_id: int, event_id: int) -> Optional[EventRecord]:
+        """Delete a specific event by ID (scoped to chat_id) and return it."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM events WHERE id = ? AND chat_id = ?",
+                (event_id, chat_id),
+            ).fetchone()
+            if not row:
+                return None
+            conn.execute(
+                "DELETE FROM events WHERE id = ? AND chat_id = ?",
+                (event_id, chat_id),
+            )
+        return self._row_to_record(row)
+
+    def get_week_summary(
+        self, chat_id: int, days: int = 7, reference: datetime | None = None
+    ) -> list[dict]:
+        """Return per-day (EST) totals for the last `days` days, newest first."""
+        ref = (reference or now_est()).astimezone(EST_TZ)
+        today_start = datetime.combine(ref.date(), datetime.min.time(), tzinfo=EST_TZ)
+        window_start = today_start - timedelta(days=days - 1)
+        window_end = today_start + timedelta(days=1)
+
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT event_type, amount_ml, event_time_est
+                FROM events
+                WHERE chat_id = ?
+                  AND event_time_utc >= ?
+                  AND event_time_utc < ?
+                ORDER BY event_time_utc ASC
+                """,
+                (chat_id, to_utc_iso(window_start), to_utc_iso(window_end)),
+            ).fetchall()
+
+        buckets: dict[str, dict] = {}
+        for i in range(days):
+            d = (today_start - timedelta(days=i)).date()
+            key = d.isoformat()
+            buckets[key] = {
+                "date_label": d.strftime("%a %m/%d"),
+                "feed_count": 0,
+                "feed_total_ml": 0.0,
+                "diaper_count": 0,
+                "poop_count": 0,
+                "sleep_count": 0,
+                "wake_count": 0,
+            }
+
+        for r in rows:
+            day_key = datetime.fromisoformat(r["event_time_est"]).date().isoformat()
+            b = buckets.get(day_key)
+            if not b:
+                continue
+            etype = r["event_type"]
+            if etype == "feed":
+                b["feed_count"] += 1
+                b["feed_total_ml"] += float(r["amount_ml"] or 0)
+            elif etype == "diaper":
+                b["diaper_count"] += 1
+            elif etype == "poop":
+                b["poop_count"] += 1
+            elif etype == "sleep":
+                b["sleep_count"] += 1
+            elif etype == "wake":
+                b["wake_count"] += 1
+
+        return list(buckets.values())
+
+    def export_csv_bytes(self, chat_id: int) -> bytes:
+        """Export all events for `chat_id` as UTF-8 CSV bytes."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, event_time_est, event_time_utc, event_type, amount_ml, user_name
+                FROM events
+                WHERE chat_id = ?
+                ORDER BY event_time_utc ASC, id ASC
+                """,
+                (chat_id,),
+            ).fetchall()
+
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["id", "time_est", "time_utc", "event_type", "amount_ml", "logged_by"])
+        for r in rows:
+            writer.writerow(
+                [
+                    r["id"],
+                    r["event_time_est"],
+                    r["event_time_utc"],
+                    r["event_type"],
+                    r["amount_ml"] if r["amount_ml"] is not None else "",
+                    r["user_name"],
+                ]
+            )
+        return buf.getvalue().encode("utf-8")

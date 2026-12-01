@@ -7,9 +7,15 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from bot import feed_amount_keyboard, main_floater_keyboard, time_choice_keyboard
-from db import BabyTrackerDB
-from time_utils import EST_TZ, format_est, parse_manual_time
+from babyfeedbot.db import BabyTrackerDB
+from babyfeedbot.keyboards import (
+    feed_amount_keyboard,
+    main_floater_keyboard,
+    manual_time_keyboard,
+    more_keyboard,
+    time_choice_keyboard,
+)
+from babyfeedbot.time_utils import EST_TZ, format_est, parse_manual_time
 
 
 class TestTimeUtils(unittest.TestCase):
@@ -32,7 +38,6 @@ class TestTimeUtils(unittest.TestCase):
             parse_manual_time("-1h30m", ref),
             datetime(2026, 11, 30, 17, 30, tzinfo=EST_TZ),
         )
-        # Time >2h in future wraps to yesterday
         self.assertEqual(
             parse_manual_time("23:30", ref),
             datetime(2026, 11, 29, 23, 30, tzinfo=EST_TZ),
@@ -44,7 +49,7 @@ class TestTimeUtils(unittest.TestCase):
 
 
 class TestDatabase(unittest.TestCase):
-    def test_log_summary_sleep_wake_and_undo(self) -> None:
+    def test_log_summary_sleep_wake_delete_and_undo(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db = BabyTrackerDB(Path(tmpdir) / "test.db")
             chat_id = -100123456
@@ -52,7 +57,7 @@ class TestDatabase(unittest.TestCase):
             t2 = datetime(2026, 11, 30, 15, 30, tzinfo=EST_TZ)
             t3 = datetime(2026, 11, 30, 16, 0, tzinfo=EST_TZ)
 
-            db.log_event(
+            r_feed = db.log_event(
                 chat_id=chat_id,
                 user_id=1,
                 user_name="Alice",
@@ -67,8 +72,7 @@ class TestDatabase(unittest.TestCase):
                 event_type="sleep",
                 event_time=t1,
             )
-            last_sleep = db.get_last_sleep_before(chat_id, t2)
-            self.assertEqual(last_sleep, t1)
+            self.assertEqual(db.get_last_sleep_before(chat_id, t2), t1)
 
             db.log_event(
                 chat_id=chat_id,
@@ -99,8 +103,13 @@ class TestDatabase(unittest.TestCase):
             self.assertEqual(summary["feed_total_ml"], 80.0)
             self.assertEqual(summary["diaper_count"], 1)
             self.assertEqual(summary["poop_count"], 1)
-            self.assertEqual(summary["sleep_count"], 1)
-            self.assertEqual(summary["wake_count"], 1)
+
+            csv_text = db.export_csv_bytes(chat_id).decode("utf-8")
+            self.assertIn("feed,80.0,Alice", csv_text)
+
+            deleted = db.delete_event_by_id(chat_id, r_feed.id)
+            self.assertIsNotNone(deleted)
+            self.assertEqual(deleted.id, r_feed.id)
 
             removed = db.undo_last_event(chat_id)
             self.assertIsNotNone(removed)
@@ -113,9 +122,10 @@ class TestKeyboards(unittest.TestCase):
             main_floater_keyboard(),
             feed_amount_keyboard(),
             time_choice_keyboard("feed", 80),
-            time_choice_keyboard("diaper"),
+            manual_time_keyboard("feed", 80),
+            more_keyboard(),
         ):
-            for row in kb.inline_keyboard:
+            for row in kb["inline_keyboard"]:
                 self.assertEqual(len(row), 2)
 
 

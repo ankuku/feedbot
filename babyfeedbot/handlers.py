@@ -6,16 +6,16 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from config import EVENT_LABELS, is_chat_allowed
-from db import BabyTrackerDB
-from formatters import (
+from babyfeedbot.config import EVENT_LABELS, is_chat_allowed
+from babyfeedbot.db import BabyTrackerDB
+from babyfeedbot.formatters import (
     format_amount,
     format_duration,
     format_today_text,
     format_week_text,
     md_escape,
 )
-from keyboards import (
+from babyfeedbot.keyboards import (
     delete_list_keyboard,
     feed_amount_keyboard,
     main_floater_keyboard,
@@ -23,8 +23,8 @@ from keyboards import (
     more_keyboard,
     time_choice_keyboard,
 )
-from tg_client import TelegramClient
-from time_utils import format_est, now_est, parse_manual_time
+from babyfeedbot.tg_client import TelegramClient
+from babyfeedbot.time_utils import format_est, now_est, parse_manual_time
 
 
 @dataclass
