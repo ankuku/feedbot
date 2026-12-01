@@ -10,7 +10,7 @@ if [ -n "${1:-}" ]; then
 elif command -v git >/dev/null 2>&1 && git describe --tags --abbrev=0 >/dev/null 2>&1; then
     PKG_VERSION="$(git describe --tags --abbrev=0 | sed 's/^v//')"
 else
-    PKG_VERSION="0.2.0"
+    PKG_VERSION="0.0.0-dev.$(git rev-parse --short HEAD 2>/dev/null || date -u +%Y%m%d)"
 fi
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
