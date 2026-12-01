@@ -1,10 +1,10 @@
 # Baby Feed & Care Monitor Bot (Telegram)
 
-![Python](https://img.shields.io/badge/Python-3.11%2B-334155?logo=python&logoColor=e2e8f0)
-![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20Ready-0f766e?logo=openwrt&logoColor=e2e8f0)
-![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-1e3a5f?logo=docker&logoColor=e2e8f0)
-![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib)-3f6212)
-![License](https://img.shields.io/badge/License-MIT-475569)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20Ready-00B5E2?logo=openwrt&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)
+![Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(stdlib)-2EA44F)
+![License](https://img.shields.io/badge/License-MIT-EAB308)
 
 A lightweight, self-hosted Telegram group bot for two or more caregivers to track a baby's **feeds (mL)**, **diapers**, **sleep / wake**, and **poops** in **GMT/UTC** (or any configured timezone)—with inline button menus ("floaters"), clean chat auto-cleanup, SQLite storage for future charting, and a **zero-dependency OpenWrt bundle** that runs 24/7 on a Raspberry Pi router.
 
@@ -25,6 +25,9 @@ A lightweight, self-hosted Telegram group bot for two or more caregivers to trac
   - **🗑️ Delete Entry** (tap any of the last 8 entries to remove a specific mistake)
 - **Clutter-free chat:** Edits menus in place, deletes temporary prompts/inputs, and keeps **1 summary line per entry + 1 floater** at the bottom.
 - **Zero external dependencies:** Uses only Python 3's standard library (`urllib.request`, `sqlite3`, `json`, `zlib`), auto-detecting the system/router timezone (falling back to **GMT/UTC**, or configurable via `TIMEZONE` in `.env`).
+
+> [!NOTE]
+> Designed for **3 AM readability**: one-thumb inline buttons, zero clutter in the chat, and calm dark-mode PNG charts.
 
 ---
 
@@ -133,11 +136,12 @@ TIMEZONE=
 3. The bot replies with a negative number (e.g. `-1001234567890`).
 4. Put `ALLOWED_CHAT_IDS=-1001234567890` into your `.env` file and restart the bot.
 
-> **Note:** If you later promote a normal group to a supergroup (e.g., when changing admin/history settings), Telegram changes its `chat_id` to `-100...`. Check your logs or run `/chatid` again and update `ALLOWED_CHAT_IDS`.
+> [!IMPORTANT]
+> If you later promote a normal group to a supergroup (e.g., when changing admin/history settings), Telegram changes its `chat_id` to `-100...`. Check your logs or run `/chatid` again and update `ALLOWED_CHAT_IDS`.
 
 ---
 
-## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi 4)
+## 3A. Hosting 24/7 on OpenWrt (e.g. Raspberry Pi)
 
 ### Option 1: Install via `.ipk` package
 Build the `.ipk` locally (auto-detects version from the latest Git tag, or download it from GitHub Releases):
