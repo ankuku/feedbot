@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## [0.3.1] - 2026-12-01
+
+### Changed
+- Combined `Now`, quick time offsets (`-5m`, `-10m`, `-15m`, `-20m`), and `Other` into a single 4x2 time selection panel.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
