@@ -74,9 +74,8 @@ def _post_fresh_floater(
     text: str = "👶 *Baby Tracker*: tap an option:",
     reply_markup: Optional[dict[str, Any]] = None,
 ) -> int:
-    """Delete previous floater (if any) and post one clean floater at the bottom."""
+    """Post one clean floater at the bottom, then delete the previous one."""
     prev_id = LAST_FLOATER_MSG_ID.pop(chat_id, None)
-    bot.delete_message_safe(chat_id, prev_id)
     sent = bot.send_message(
         chat_id,
         text,
@@ -85,6 +84,7 @@ def _post_fresh_floater(
     )
     msg_id = sent["message_id"]
     LAST_FLOATER_MSG_ID[chat_id] = msg_id
+    bot.delete_message_safe(chat_id, prev_id)
     return msg_id
 
 
@@ -152,14 +152,9 @@ def _commit_draft(
     user_name: str,
     draft: DraftEvent,
 ) -> None:
-    """Persist draft event, delete temp/floater messages, post 1-line log + fresh floater."""
-    _cleanup_temps(bot, chat_id, draft)
+    """Persist draft event, post 1-line log + fresh floater, then delete old/temp msgs."""
     DRAFTS.pop((chat_id, user_id), None)
-
-    if draft.floater_msg_id is not None:
-        bot.delete_message_safe(chat_id, draft.floater_msg_id)
-        if LAST_FLOATER_MSG_ID.get(chat_id) == draft.floater_msg_id:
-            LAST_FLOATER_MSG_ID.pop(chat_id, None)
+    old_floater_id = draft.floater_msg_id
 
     event_time = draft.event_time or now_local()
     duration_note = ""
@@ -194,6 +189,10 @@ def _commit_draft(
         parse_mode="Markdown",
     )
     _post_fresh_floater(bot, chat_id)
+
+    _cleanup_temps(bot, chat_id, draft)
+    if old_floater_id is not None and LAST_FLOATER_MSG_ID.get(chat_id) != old_floater_id:
+        bot.delete_message_safe(chat_id, old_floater_id)
 
 
 def _handle_undo(bot: TelegramClient, db: BabyTrackerDB, chat_id: int) -> None:
