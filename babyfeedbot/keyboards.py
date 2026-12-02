@@ -16,6 +16,11 @@ from babyfeedbot.db import EventRecord
 from babyfeedbot.time_utils import format_local
 
 
+def _cancel_row() -> list[dict[str, str]]:
+    """Full-width Cancel button spanning the 2-column grid."""
+    return [{"text": "❌ Cancel", "callback_data": "nav:cancel"}]
+
+
 def main_floater_keyboard() -> dict[str, Any]:
     return {
         "inline_keyboard": [
@@ -46,10 +51,7 @@ def feed_source_keyboard() -> dict[str, Any]:
                 {"text": "🍼 Formula", "callback_data": "feed_src:formula"},
                 {"text": "🤱 Breast milk", "callback_data": "feed_src:breast_milk"},
             ],
-            [
-                {"text": "⬅️ Back", "callback_data": "nav:menu"},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ],
+            _cancel_row(),
         ]
     }
 
@@ -61,10 +63,7 @@ def breast_milk_mode_keyboard() -> dict[str, Any]:
                 {"text": "🍼 Amount (mL)", "callback_data": "bm_mode:amount"},
                 {"text": "⏱️ Duration (min)", "callback_data": "bm_mode:duration"},
             ],
-            [
-                {"text": "⬅️ Back", "callback_data": "act:feed"},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ],
+            _cancel_row(),
         ]
     }
 
@@ -90,24 +89,22 @@ def feed_amount_keyboard() -> dict[str, Any]:
 
 
 def feed_duration_keyboard() -> dict[str, Any]:
-    rows = [
+    rows = []
+    for i in range(0, len(FEED_DURATION_PRESETS_MIN), 2):
+        left = FEED_DURATION_PRESETS_MIN[i]
+        right = FEED_DURATION_PRESETS_MIN[i + 1]
+        rows.append(
+            [
+                {"text": f"{left} min", "callback_data": f"feed_dur:{left}"},
+                {"text": f"{right} min", "callback_data": f"feed_dur:{right}"},
+            ]
+        )
+    rows.append(
         [
-            {"text": f"{FEED_DURATION_PRESETS_MIN[0]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[0]}"},
-            {"text": f"{FEED_DURATION_PRESETS_MIN[1]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[1]}"},
-        ],
-        [
-            {"text": f"{FEED_DURATION_PRESETS_MIN[2]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[2]}"},
-            {"text": f"{FEED_DURATION_PRESETS_MIN[3]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[3]}"},
-        ],
-        [
-            {"text": f"{FEED_DURATION_PRESETS_MIN[4]} min", "callback_data": f"feed_dur:{FEED_DURATION_PRESETS_MIN[4]}"},
             {"text": "✏️ Other (min)", "callback_data": "feed_dur:other"},
-        ],
-        [
-            {"text": "⬅️ Back", "callback_data": "feed_src:breast_milk"},
             {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-        ],
-    ]
+        ]
+    )
     return {"inline_keyboard": rows}
 
 
@@ -127,10 +124,7 @@ def med_choice_keyboard() -> dict[str, Any]:
                 {"text": MED_PRESETS[4][1], "callback_data": f"med_pick:{MED_PRESETS[4][0]}"},
                 {"text": "✏️ Other", "callback_data": "med_pick:other"},
             ],
-            [
-                {"text": "⬅️ Back", "callback_data": "nav:menu"},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ],
+            _cancel_row(),
         ]
     }
 
@@ -152,17 +146,12 @@ def med_dose_keyboard(med_name: str) -> dict[str, Any]:
             {"text": "⏭️ Skip", "callback_data": "med_dose:skip"},
         ]
     )
-    rows.append(
-        [
-            {"text": "⬅️ Back", "callback_data": "act:meds"},
-            {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-        ]
-    )
+    rows.append(_cancel_row())
     return {"inline_keyboard": rows}
 
 
 def time_choice_keyboard(back_cb: str = "nav:menu") -> dict[str, Any]:
-    """Single-screen time picker: Now, quick offsets (-5m..-20m), and Other."""
+    """Single-screen time picker: Now, -5m..-1h, Other, and Cancel."""
     return {
         "inline_keyboard": [
             [
@@ -174,11 +163,11 @@ def time_choice_keyboard(back_cb: str = "nav:menu") -> dict[str, Any]:
                 {"text": "-15m", "callback_data": "time:ago15"},
             ],
             [
-                {"text": "-20m", "callback_data": "time:ago20"},
-                {"text": "⌨️ Other", "callback_data": "time:other"},
+                {"text": "-30m", "callback_data": "time:ago30"},
+                {"text": "-1h", "callback_data": "time:ago60"},
             ],
             [
-                {"text": "⬅️ Back", "callback_data": back_cb},
+                {"text": "⌨️ Other", "callback_data": "time:other"},
                 {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]
@@ -201,12 +190,7 @@ def optional_step_keyboard(include_weight: bool = False) -> dict[str, Any]:
             ]
         )
     else:
-        rows.append(
-            [
-                {"text": "⬅️ Back", "callback_data": "opt:back"},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ]
-        )
+        rows.append(_cancel_row())
     return {"inline_keyboard": rows}
 
 
@@ -226,10 +210,7 @@ def more_keyboard() -> dict[str, Any]:
                 {"text": "↩️ Undo Last", "callback_data": "more:undo"},
                 {"text": "🗑️ Delete Entry", "callback_data": "more:del_list"},
             ],
-            [
-                {"text": "⬅️ Back", "callback_data": "nav:menu"},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ],
+            _cancel_row(),
         ]
     }
 
@@ -248,7 +229,7 @@ def chart_metric_keyboard() -> dict[str, Any]:
             ],
             [
                 {"text": "💊 Meds", "callback_data": "chart_m:meds"},
-                {"text": "⬅️ Back", "callback_data": "act:more"},
+                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]
     }
@@ -266,10 +247,7 @@ def chart_range_keyboard(metric: str) -> dict[str, Any]:
                 {"text": "📊 30 Days (PNG)", "callback_data": f"chart_r:{metric}:30"},
                 {"text": "📉 7 Days (Text)", "callback_data": f"chart_r:{metric}:u7"},
             ],
-            [
-                {"text": "⬅️ Back", "callback_data": "more:charts"},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ],
+            _cancel_row(),
         ]
     }
 
@@ -293,10 +271,5 @@ def delete_list_keyboard(events: list[EventRecord]) -> dict[str, Any]:
         btn_text = f"❌ {label}{detail} · {dt_str} ({rec.user_name})"
         rows.append([{"text": btn_text, "callback_data": f"del:{rec.id}"}])
 
-    rows.append(
-        [
-            {"text": "⬅️ Back", "callback_data": "act:more"},
-            {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-        ]
-    )
+    rows.append(_cancel_row())
     return {"inline_keyboard": rows}

@@ -7,12 +7,12 @@ import re
 from pathlib import Path
 
 FEED_PRESETS_ML = [20, 40, 60, 80, 100, 120]
-FEED_DURATION_PRESETS_MIN = [5, 10, 15, 20, 30]
+FEED_DURATION_PRESETS_MIN = [5, 10, 15, 20]
 MED_PRESETS = [
     ("Vitamin D", "☀️ Vitamin D"),
     ("Acetaminophen", "🌡️ Acetaminophen"),
     ("Simethicone", "💨 Simethicone"),
-    ("Ibuprofen", "🩺 Ibuprofen"),
+    ("Ibuprofen", "🩹 Ibuprofen"),
     ("Gripe Water", "🌿 Gripe Water"),
 ]
 MED_DOSE_PRESETS: dict[str, list[str]] = {

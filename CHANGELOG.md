@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here.
 
+## [0.3.2] - 2026-12-02
+
+### Changed
+- Removed redundant `Back` buttons from all inline menus (odd-numbered menus now use a full-width `Cancel` button).
+- Restored `-5m`, `-10m`, `-15m`, `-30m`, `-1h` alongside `Now`, `Other`, and `Cancel` in the single-screen time panel.
+- Simplified breast milk nursing duration presets to `5`, `10`, `15`, `20` min + `Other`.
+- Updated Ibuprofen icon to `🩹`.
+
 ## [0.3.1] - 2026-12-01
 
 ### Changed

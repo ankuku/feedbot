@@ -12,3 +12,4 @@ dist/
 data/
 *.ipk
 push_to_router.sh
+/images

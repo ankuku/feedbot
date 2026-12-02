@@ -195,7 +195,7 @@ class TestDatabase(unittest.TestCase):
 
 
 class TestKeyboards(unittest.TestCase):
-    def test_even_button_grids(self) -> None:
+    def test_button_grids_no_back(self) -> None:
         for kb in (
             main_floater_keyboard(),
             feed_source_keyboard(),
@@ -212,8 +212,14 @@ class TestKeyboards(unittest.TestCase):
             chart_metric_keyboard(),
             chart_range_keyboard("sleep"),
         ):
-            for row in kb["inline_keyboard"]:
-                self.assertEqual(len(row), 2)
+            rows = kb["inline_keyboard"]
+            for idx, row in enumerate(rows):
+                for btn in row:
+                    self.assertNotIn("⬅️ Back", btn["text"])
+                if idx == len(rows) - 1 and len(row) == 1:
+                    self.assertEqual(row[0]["callback_data"], "nav:cancel")
+                else:
+                    self.assertEqual(len(row), 2)
 
 
 class TestCharts(unittest.TestCase):
