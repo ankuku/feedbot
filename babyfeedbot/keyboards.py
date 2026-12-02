@@ -162,38 +162,23 @@ def med_dose_keyboard(med_name: str) -> dict[str, Any]:
 
 
 def time_choice_keyboard(back_cb: str = "nav:menu") -> dict[str, Any]:
+    """Single-screen time picker: Now, quick offsets (-5m..-20m), and Other."""
     return {
         "inline_keyboard": [
             [
                 {"text": "🕒 Now", "callback_data": "time:now"},
+                {"text": "-5m", "callback_data": "time:ago5"},
+            ],
+            [
+                {"text": "-10m", "callback_data": "time:ago10"},
+                {"text": "-15m", "callback_data": "time:ago15"},
+            ],
+            [
+                {"text": "-20m", "callback_data": "time:ago20"},
                 {"text": "⌨️ Other", "callback_data": "time:other"},
             ],
             [
                 {"text": "⬅️ Back", "callback_data": back_cb},
-                {"text": "❌ Cancel", "callback_data": "nav:cancel"},
-            ],
-        ]
-    }
-
-
-def other_time_keyboard() -> dict[str, Any]:
-    """Quick relative-time buttons + Type exact time option."""
-    return {
-        "inline_keyboard": [
-            [
-                {"text": "-5m", "callback_data": "time:ago5"},
-                {"text": "-10m", "callback_data": "time:ago10"},
-            ],
-            [
-                {"text": "-15m", "callback_data": "time:ago15"},
-                {"text": "-30m", "callback_data": "time:ago30"},
-            ],
-            [
-                {"text": "-1h", "callback_data": "time:ago60"},
-                {"text": "⌨️ Type time", "callback_data": "time:type"},
-            ],
-            [
-                {"text": "⬅️ Back", "callback_data": "time:back"},
                 {"text": "❌ Cancel", "callback_data": "nav:cancel"},
             ],
         ]

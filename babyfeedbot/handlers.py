@@ -34,7 +34,6 @@ from babyfeedbot.keyboards import (
     med_dose_keyboard,
     more_keyboard,
     optional_step_keyboard,
-    other_time_keyboard,
     time_choice_keyboard,
 )
 from babyfeedbot.tg_client import TelegramClient
@@ -698,22 +697,6 @@ def handle_callback(bot: TelegramClient, db: BabyTrackerDB, query: dict[str, Any
             draft.event_time = now_local() - timedelta(minutes=mins)
             _show_optional_step(bot, chat_id, draft, edit_msg_id=message_id)
         elif mode == "other":
-            bot.edit_message_text(
-                chat_id,
-                message_id,
-                f"⌨️ {_draft_header(draft)}: pick offset or type time ({tz_label()}):",
-                parse_mode="Markdown",
-                reply_markup=other_time_keyboard(),
-            )
-        elif mode == "back":
-            bot.edit_message_text(
-                chat_id,
-                message_id,
-                f"{_draft_header(draft)}: choose time ({tz_label()}):",
-                parse_mode="Markdown",
-                reply_markup=time_choice_keyboard(_time_back_cb(draft)),
-            )
-        elif mode == "type":
             _cleanup_temps(bot, chat_id, draft)
             prompt = bot.send_message(
                 chat_id,

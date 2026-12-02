@@ -17,7 +17,7 @@ A lightweight, **self-hosted baby tracker** and **Telegram baby feeding log** fo
 - **Group-first inline menus ("floaters"):**
   - **🍼 Feed:** Choose **Formula** (`20–120 mL` presets or custom) or **Breast milk** (**Amount in mL** or **Duration in min**: `5–30 min` presets or custom).
   - **🧷 Diaper** (with optional **Weight in grams**), **😴 Sleep**, **☀️ Wake up** (calculates sleep duration), **💩 Poop**, and **💊 Meds** (**Vitamin D**, **Acetaminophen**, **Simethicone**, **Ibuprofen**, **Gripe Water**, or **Other**).
-  - **Time selection:** **🕒 Now** or **⌨️ Other** (quick offsets `-5m`, `-10m`, `-15m`, `-30m`, `-1h`, or **⌨️ Type time** like `18:30`, `6:30 PM`, `-45m`).
+  - **Time selection:** Single screen with **🕒 Now**, quick offsets (`-5m`, `-10m`, `-15m`, `-20m`), and **⌨️ Other** (type `18:30`, `6:30 PM`, `-45m`).
   - **Optional details:** Add a **💬 Comment** after any entry (or tap **⏭️ Skip** in 1 tap).
 - **📊 Today:** Daily totals (including **total sleep duration** and nursing minutes) + **time since last** for each category (e.g. `1h 15m ago`).
 - **⚙️ More:**

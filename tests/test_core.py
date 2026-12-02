@@ -29,7 +29,6 @@ from babyfeedbot.keyboards import (
     med_dose_keyboard,
     more_keyboard,
     optional_step_keyboard,
-    other_time_keyboard,
     time_choice_keyboard,
 )
 from babyfeedbot.time_utils import LOCAL_TZ, format_local, parse_manual_time
@@ -207,7 +206,6 @@ class TestKeyboards(unittest.TestCase):
             med_dose_keyboard("Vitamin D"),
             med_dose_keyboard("Acetaminophen"),
             time_choice_keyboard(),
-            other_time_keyboard(),
             optional_step_keyboard(include_weight=True),
             optional_step_keyboard(include_weight=False),
             more_keyboard(),
@@ -280,7 +278,6 @@ class TestHandlersFlow(unittest.TestCase):
 
                 cb("act:diaper")
                 cb("time:other")
-                cb("time:type")
                 handlers.handle_message(
                     mb,
                     db,
