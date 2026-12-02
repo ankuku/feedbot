@@ -11,3 +11,4 @@ __pycache__/
 dist/
 data/
 *.ipk
+push_to_router.sh
